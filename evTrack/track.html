@@ -104,7 +104,7 @@
     <div class="seg"><label>Rank by</label><div class="tg" id="rankTg"><button data-k="kelly" class="on">Bet size</button><button data-k="ev">EV %</button></div></div>
     <div class="seg"><label>Min EV %</label><input class="field n" id="minEv" type="number" min="0" max="30" step="0.5" value="3"></div>
     <div class="seg"><label>Max EV %</label><input class="field n" id="maxEv" type="number" min="0" max="100" step="0.5" placeholder="none"></div>
-    <div class="seg"><label>Max odds</label><input class="field n" id="maxOdds" type="text" inputmode="text" value="125" oninput="this.value=this.value.replace(/[^-0-9]/g,'').replace(/(?!^)-/g,'')"></div>
+    <div class="seg"><label>Max odds</label><input class="field n" id="maxOdds" type="text" inputmode="text" value="-100" oninput="this.value=this.value.replace(/[^-0-9]/g,'').replace(/(?!^)-/g,'')"></div>
   </div>
 
   <div id="content"><div class="state"><div class="spinner"></div>Loading the ledger…</div></div>
@@ -283,7 +283,7 @@
     var books = opts.books && opts.books.size ? opts.books : null;
     var from = opts.from || null, to = opts.to || null;
     var minEv = opts.minEv != null ? +opts.minEv : 3;          // display threshold (the ledger captures from 0)
-    var maxOdds = opts.maxOdds != null ? +opts.maxOdds : 125;  // longest price the simulation will take (rule: +125 — the flat-unit edge lives at +101..+124 and stops there)
+    var maxOdds = opts.maxOdds != null ? +opts.maxOdds : -100;  // longest price the simulation will take (rule 2026-11-27: -100 — plus-money never realized its claimed edge)
     var maxEv = opts.maxEv != null && opts.maxEv !== '' ? +opts.maxEv : Infinity;   // optional ceiling: skip the tail of the ranking
     var rankBy = opts.rankBy === 'ev' ? 'ev' : 'kelly';   // order bets are placed each day: 'kelly' = biggest recommended stake first (default), 'ev' = highest EV % first
     var mode = opts.mode === 'eod' ? 'eod' : 'live';     // 'live' (the rule since 2026-11-09): picks locked as seen, budget paced to the slate. 'eod' = best of the whole day's board — kept only for comparison, never published
@@ -383,7 +383,7 @@ var TABLE = "EVTrackBets";
 var E = window.EVTrackEngine;
 var SPORT_ORDER = ['NFL','NCAAF','NBA','NHL','MLB','WNBA'];
 
-var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: 125, search: '', placedOnly: true, page: 0 };
+var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
 var RAW = [], SIM = null, PENDING = 0, LOADED_RANGE = 0;
 var els = {}; ['count','content','grid','chart','legend','stats','statsSub','breakdown','daily','bets','betsSub','search','placedOnly','prev','next','pageLbl','honest','bankroll','budget','budgetLbl','minEv','maxEv','maxOdds'].forEach(function(id){ els[id] = document.getElementById(id); });
 
@@ -506,18 +506,22 @@ function renderChart(){
   var start = SIM.totals.startBankroll, vals = days.map(function(d){ return d.bankrollEnd; });
   var lo = Math.min.apply(null, vals.concat([start])), hi = Math.max.apply(null, vals.concat([start]));
   var span = Math.max(hi - lo, start * 0.05); lo -= span * .08; hi += span * .08;
-  var x = function(i){ return padL + (days.length > 1 ? i / (days.length - 1) : .5) * (W - padL - padR); };
+  // Every window restarts at the starting bankroll (2026-11-27): point 0 is the start, then one point per betting day,
+  // so a window whose first day lost no longer looks like it began below the line.
+  var N = days.length + 1;
+  var x = function(i){ return padL + (N > 1 ? i / (N - 1) : .5) * (W - padL - padR); };
   var y = function(v){ return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); };
-  var pts = days.map(function(d, i){ return x(i).toFixed(1) + ',' + y(d.bankrollEnd).toFixed(1); });
+  var pts = days.map(function(d, i){ return x(i + 1).toFixed(1) + ',' + y(d.bankrollEnd).toFixed(1); });
   var line = 'M' + x(0).toFixed(1) + ',' + y(start).toFixed(1) + ' L' + pts.join(' L');
-  var area = line + ' L' + x(days.length - 1).toFixed(1) + ',' + (H - padB) + ' L' + x(0).toFixed(1) + ',' + (H - padB) + ' Z';
+  var area = line + ' L' + x(N - 1).toFixed(1) + ',' + (H - padB) + ' L' + x(0).toFixed(1) + ',' + (H - padB) + ' Z';
   var col = SIM.totals.endBankroll >= start ? '#6ee7b7' : '#fca5a5';
   var grid = '';
   for (var g = 0; g < 5; g++) { var v = lo + (hi - lo) * g / 4, yy = y(v); grid += '<line x1="' + padL + '" y1="' + yy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yy.toFixed(1) + '" stroke="rgba(255,255,255,.07)"/><text x="' + (padL - 6) + '" y="' + (yy + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#7a6b8f">$' + Math.round(v).toLocaleString() + '</text>'; }
   var ticks = ''; var step = Math.max(1, Math.round(days.length / 6));
-  for (var i = 0; i < days.length; i += step) ticks += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#7a6b8f">' + esc(fmtDay(days[i].date)) + '</text>';
-  var dots = days.map(function(d, i){ return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(d.bankrollEnd).toFixed(1) + '" r="2.5" fill="' + col + '"><title>' + esc(d.date) + ': ' + d.wins + '–' + d.losses + ', ' + signedMoney(d.profit) + ' → $' + d.bankrollEnd.toLocaleString() + '</title></circle>'; }).join('');
-  els.chart.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + grid + '<line x1="' + padL + '" y1="' + y(start).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y(start).toFixed(1) + '" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 4"/><path d="' + area + '" fill="' + col + '" fill-opacity=".12"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>' + dots + ticks + '</svg>';
+  for (var i = 0; i < days.length; i += step) ticks += '<text x="' + x(i + 1).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#7a6b8f">' + esc(fmtDay(days[i].date)) + '</text>';
+  var dots = days.map(function(d, i){ return '<circle cx="' + x(i + 1).toFixed(1) + '" cy="' + y(d.bankrollEnd).toFixed(1) + '" r="2.5" fill="' + col + '"><title>' + esc(d.date) + ': ' + d.wins + '–' + d.losses + ', ' + signedMoney(d.profit) + ' → $' + d.bankrollEnd.toLocaleString() + '</title></circle>'; }).join('');
+  var startDot = '<circle cx="' + x(0).toFixed(1) + '" cy="' + y(start).toFixed(1) + '" r="2.5" fill="rgba(255,255,255,.5)"><title>start: $' + start + '</title></circle>';
+  els.chart.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + grid + '<line x1="' + padL + '" y1="' + y(start).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y(start).toFixed(1) + '" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 4"/><path d="' + area + '" fill="' + col + '" fill-opacity=".12"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>' + startDot + dots + ticks + '</svg>';
   els.legend.innerHTML = '<span>' + esc(fmtDay(days[0].date)) + '</span><span>peak ' + money(SIM.totals.peak) + ' · max drawdown ' + SIM.totals.maxDrawdown.toFixed(1) + '%</span><span>' + esc(fmtDay(days[days.length - 1].date)) + '</span>';
 }
 function renderStats(){
