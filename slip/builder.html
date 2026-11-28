@@ -604,7 +604,7 @@ function renderSlip(plan, cands, skipped, total, t) {
     '<div class="stat"><div class="k">Avg EV · avg odds</div><div class="v">' + (placed.length ? (placed.reduce(function (s, p) { return s + p.bet['EV %']; }, 0) / placed.length).toFixed(1) + '%' : '–') + '</div><div class="s">' + (placed.length ? fmtOdds(Math.round(placed.reduce(function (s, p) { return s + p.bet.Odds; }, 0) / placed.length)) : '–') + '</div></div>';
   lastView = { plan: plan, t: t, bankroll: bankroll };
   if (!placed.length) {
-    els.slip.innerHTML = '<div class="state">Nothing qualifies right now' + (cands.length ? ' at these settings' : ' — no un-started games on the board for what you ticked') + '. ' + (state.todayOnly ? 'Try more books or sports, or untick "Only today\'s games".' : 'Try more books or sports, or a lower Min EV.') + '</div>';
+    els.slip.innerHTML = '<div class="state">No bets qualify at the selected settings right now.' + '</div>';
     els.skipped.textContent = ''; lastPlain = ''; els.bookView.innerHTML = '';
   } else {
     var sk = [];
