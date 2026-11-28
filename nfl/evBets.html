@@ -558,7 +558,7 @@ function normalize(rows) {
     if (isGame ? !matchup : !name) continue;   // game rows are keyed on the matchup
     const link = row[F.link];
     const rec = {
-      name, matchup, team: isGame ? null : row[F.team],
+      name, matchup, team: isGame ? null : row[F.team], teams: isGame ? matchupTeams(matchup) : [row[F.team]].filter(Boolean),   /* game rows (2026-11-28): both teams from "Away @ Home" so the Teams filter works on game lines */
       prop: row[F.prop], label: row[F.label], line: num(row[F.line]),
       book: row[F.book],
       bookOdds: oddsInt(row[F.bookOdds]), medianOdds: oddsInt(row[F.medianOdds]),
@@ -602,6 +602,8 @@ const kellyPct = (r) => r.kelly;
    sorted array preserves order, so keystrokes never trigger a re-sort.
 ------------------------------------------------------------------ */
 function uniqueSorted(key){ return [...new Set(RAW.map(r=>r[key]).filter(v=>v!=null&&v!==''))].sort(); }
+function matchupTeams(m){ return String(m==null?'':m).split(/\s+@\s+|\s+vs\.?\s+/i).map(x=>x.trim()).filter(Boolean); }
+function uniqueTeamsSorted(){ const s=new Set(); RAW.forEach(r=>(r.teams||[]).forEach(t=>s.add(t))); return [...s].sort(); }
 /* Best Odds Books can be a combo like "DraftKings/FanDuel" when books tie. Treat it like a
    dual-position player: the filter lists INDIVIDUAL books, and a row matches if ANY of its
    books is selected (so picking DraftKings catches every combo containing DraftKings). */
@@ -666,7 +668,7 @@ document.addEventListener('click',closeAllMS);
 function populateFilters(){
   MS.matchup.setOptions(uniqueSorted('matchup').map(v=>[v,abbrMatchup(v)]));
   MS.day.setOptions(uniqueDaysSorted());
-  MS.team.setOptions(uniqueSorted('team'));
+  MS.team.setOptions(uniqueTeamsSorted());
   MS.prop.setOptions(orderProps(uniqueSorted('prop')).map(v=>[v,abbrProp(v)]));
   MS.label.setOptions(uniqueSorted('label'));
   MS.book.setOptions(uniqueSorted('book'));
@@ -720,7 +722,7 @@ function applyFilters(){
     if (s && !r._q.includes(s)) return false;
     if (filters.matchup.has(r.matchup)) return false;
     if (filters.day.has(r.day)) return false;
-    if (filters.team.has(r.team)) return false;
+    if (filters.team.size && r.teams && r.teams.length && r.teams.every(t => filters.team.has(t))) return false;   /* set holds DESELECTED teams; a game row stays while either of its teams is selected */
     if (filters.prop.has(r.prop)) return false;
     if (filters.label.has(r.label)) return false;
     if (filters.book.has(r.book)) return false;
