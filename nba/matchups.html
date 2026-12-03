@@ -339,8 +339,15 @@ function buildCards(gameRows,playerRows,defRows){
     for(const d of (defByCard[key]||[])) defense[d['Time Period']+'|'+d['Stat Split']]={games:num(d['Games'])||0,data:parseJSON(d['Defense JSON'])||{allowed:{},ranks:{}}};
 
     const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'en',{sensitivity:'base'});
-    const starters=players.filter(p=>p.role==='Starter').sort(byName),
-          bench=players.filter(p=>p.role==='Bench').sort(byName),
+    /* usage sort (2026-12-02): position group G → F → C, then games played, then minutes per game, then name — the most
+       used players top their position section without a one-game spike jumping the line */
+    const fsCell=p=>p.blob&&(p.blob['FS|All']||null);
+    const posOrd=p=>{const c=String(p.pos||'').trim().toUpperCase().charAt(0);return c==='G'?0:(c==='F'?1:(c==='C'?2:3));};
+    const gp=p=>{const c=fsCell(p);const v=c&&c.games!=null?parseFloat(c.games):NaN;return isNaN(v)?0:v;};
+    const minAvg=p=>{const c=fsCell(p);const v=c&&c.stats&&c.stats.MIN?parseFloat(c.stats.MIN.avg):NaN;return isNaN(v)?0:v;};
+    const byUse=(a,b)=>(posOrd(a)-posOrd(b))||(gp(b)-gp(a))||(minAvg(b)-minAvg(a))||byName(a,b);
+    const starters=players.filter(p=>p.role==='Starter').sort(byUse),
+          bench=players.filter(p=>p.role==='Bench').sort(byUse),
           notPlaying=players.filter(p=>p.role==='Not Playing').sort(byName);
     const card={key,id:String(g['Matchup ID']),team,teamFull:CODE_TO_NAME[team]||team,opp,oppFull:CODE_TO_NAME[opp]||opp,
       isHome,loc:neutral?'Away':(isHome?'Home':'Away'),neutral,venue,gametime:fmtStamp(g['Game Time']),matchupAb,   // neutral site: both teams use their road split
