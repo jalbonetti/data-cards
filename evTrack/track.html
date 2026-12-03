@@ -501,7 +501,7 @@ function fetchDetails(keys){
 }
 function load(){
   els.grid.hidden = true; els.content.hidden = false;
-  var show = function(d, n){ els.content.innerHTML = '<div class="state"><div class="spinner"></div>Loading ' + state.range + ' days of the ledger…' + (n > 1 ? ' <span style="color:var(--muted-2)">(' + d + ' / ' + n + ')</span>' : '') + '</div>'; };
+  var show = function(d, n){ els.content.innerHTML = '<div class="state"><div class="spinner"></div>Loading ' + state.range + ' days of the ledger…' + (n > 1 ? ' <span style="color:var(--muted-2)">(page ' + d + ' of ' + n + ')</span>' : '') + '</div>'; };
   show(0, 1);
   fetchRange(state.range, show).then(function(rows){
     RAW = rows; LOADED_RANGE = state.range;
