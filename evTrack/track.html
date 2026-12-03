@@ -411,7 +411,7 @@ var E = window.EVTrackEngine;
 var SPORT_ORDER = ['NFL','NCAAF','NBA','NHL','MLB','WNBA'];
 
 var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
-var RAW = [], SIM = null, PENDING = 0, LOADED_RANGE = 0;
+var RAW = [], SIM = null, PENDING = 0, LOADED_RANGE = 0, LOADED_FLOOR = null, LOADED_CAP = null;
 var els = {}; ['count','content','grid','chart','legend','stats','statsSub','breakdown','daily','bets','betsSub','search','placedOnly','prev','next','pageLbl','honest','bankroll','budget','budgetLbl','minEv','maxEv','maxOdds'].forEach(function(id){ els[id] = document.getElementById(id); });
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -469,9 +469,13 @@ function expandSlim(r){
   return { 'Key': r['Key'], 'Sport': (p[0] || '').split('-')[0], 'Game Date': p[1] || '', 'Book': p[2] || '', '_player': p[3] || '', 'Side': p[5] || '',
            'Odds': r['Odds'], 'EV %': r['EV %'], 'Quarter Kelly %': r['Quarter Kelly %'], 'Status': r['Status'], 'Captured At': r['Captured At'], 'Game Time': r['Game Time'] || '', 'Matchup': r['Matchup'] || '' };
 }
-function fetchRange(days, onProgress){
+function fetchRange(days, onProgress, evFloor, oddsCap){
   var from = ymdDaysAgo(days);
-  var q = "select=" + enc(SLIM.map(function(c){ return '"' + c + '"'; }).join(',')) + "&" + col('Game Date') + "=gte." + from + "&order=" + col('Game Date') + ".asc," + col('Key') + ".asc";
+  // Lazy load (2026-12-02): only rows the current view can use — EV >= the Min EV floor and odds <= the cap — via the
+  // numeric generated columns ev_num / odds_num (EV % and Odds are text). Loosening either filter refetches.
+  var q = "select=" + enc(SLIM.map(function(c){ return '"' + c + '"'; }).join(',')) + "&" + col('Game Date') + "=gte." + from +
+    (evFloor != null ? "&ev_num=gte." + enc(String(evFloor)) : '') + (oddsCap != null ? "&odds_num=lte." + enc(String(oddsCap)) : '') +
+    "&order=" + col('Game Date') + ".asc," + col('Key') + ".asc";
   return sbGet(q, [0, PAGE - 1], "count=exact").then(function(first){
     if (first.total == null && first.rows.length === PAGE) {
       // count header not exposed — fall back to walking pages one at a time
@@ -503,8 +507,9 @@ function load(){
   els.grid.hidden = true; els.content.hidden = false;
   var show = function(d, n){ els.content.innerHTML = '<div class="state"><div class="spinner"></div>Loading ' + state.range + ' days of the ledger…' + (n > 1 ? ' <span style="color:var(--muted-2)">(page ' + d + ' of ' + n + ')</span>' : '') + '</div>'; };
   show(0, 1);
-  fetchRange(state.range, show).then(function(rows){
-    RAW = rows; LOADED_RANGE = state.range;
+  var floor = state.minEv, cap = state.maxOdds;
+  fetchRange(state.range, show, floor, cap).then(function(rows){
+    RAW = rows; LOADED_RANGE = state.range; LOADED_FLOOR = floor; LOADED_CAP = cap;
     PENDING = RAW.filter(function(b){ return String(b['Status']).toLowerCase() === 'pending'; }).length;
     var sports = Array.from(new Set(RAW.map(function(b){ return b['Sport']; }).filter(Boolean))).sort(function(a, b){ return SPORT_ORDER.indexOf(a) - SPORT_ORDER.indexOf(b); });
     var books = Array.from(new Set(RAW.map(function(b){ return b['Book']; }).filter(Boolean))).sort();
@@ -686,8 +691,8 @@ els.budget.addEventListener('input', function(){ state.budget = +this.value; els
 var st; els.search.addEventListener('input', function(){ state.search = this.value; clearTimeout(st); st = setTimeout(function(){ recompute(); }, 150); });
 els.placedOnly.addEventListener('change', function(){ state.placedOnly = this.checked; recompute(); });
 els.maxEv.addEventListener('input', function(){ var v = parseFloat(this.value); state.maxEv = isNaN(v) ? null : v; recompute(); });
-els.minEv.addEventListener('input', function(){ var v = parseFloat(this.value); if (!isNaN(v) && v >= 0) { state.minEv = v; recompute(); } });
-els.maxOdds.addEventListener('input', function(){ var v = parseFloat(this.value); if (!isNaN(v)) { state.maxOdds = v; recompute(); } });
+els.minEv.addEventListener('input', function(){ var v = parseFloat(this.value); if (!isNaN(v) && v >= 0) { state.minEv = v; if (LOADED_FLOOR != null && v < LOADED_FLOOR) load(); else recompute(); } });
+els.maxOdds.addEventListener('input', function(){ var v = parseFloat(this.value); if (!isNaN(v)) { state.maxOdds = v; if (LOADED_CAP != null && v > LOADED_CAP) load(); else recompute(); } });
 load();
 </script>
 <script>
