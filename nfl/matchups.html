@@ -558,8 +558,10 @@ function detailHTML(c){
   for(const grp of GROUP_ORDER){
     const sortStat=GROUP_SORT_STAT[grp];
     const sortVal=p=>{const cell=getCell(p.combos,c.loc);const v=cell&&cell.stats[sortStat]?parseFloat(cell.stats[sortStat].tot):NaN;return isNaN(v)?0:v;};
+    /* tiers (2026-12-02): has the sort stat → played but 0 in it → never entered a game; alphabetical inside the lower two */
+    const tierOf=p=>{if(sortVal(p)>0)return 0;const cell=getCell(p.combos,c.loc);return cell&&(cell.games||0)>0?1:2;};
     const members=c.active.filter(p=>p.primary===grp)
-      .sort((a,b)=>{const d=sortVal(b)-sortVal(a);if(d!==0)return d;return String(a.name||'').localeCompare(String(b.name||''),'en',{sensitivity:'base'});});
+      .sort((a,b)=>{const t=tierOf(a)-tierOf(b);if(t!==0)return t;const d=sortVal(b)-sortVal(a);if(d!==0)return d;return String(a.name||'').localeCompare(String(b.name||''),'en',{sensitivity:'base'});});
     if(!members.length) continue;
     groupPanels+=`<div class="panel"><div class="panel-h">${esc(grp)}</div>${playerTable(members,c.loc,grp)}<div class="note-sm">${esc(splitNote)} · totals shown; tap a player for Avg / Median / High / Low and their other stat groups.</div></div>`;
   }
