@@ -347,7 +347,9 @@ function buildCards(gameRows,playerRows,defRows){
     const goalies=players.filter(p=>isG(p)&&p.role!=='Not Playing').sort((a,b)=>{const r=x=>x.role==='Starter'?0:(x.role==='Backup'?1:2);return r(a)-r(b)||byName(a,b);}),
           // skaters: C → W → D, then by season TOI (a lines proxy: top line / top pair first)
           toiOf=p=>{const c=p.blob&&(p.blob['FS|All']||null);const v=c&&c.stats&&c.stats.TOI?parseFloat(c.stats.TOI.avg):NaN;return isNaN(v)?-1:v;},
-          skaters=players.filter(p=>!isG(p)&&p.role!=='Not Playing').sort((a,b)=>{const d=(POS_ORD[a.pos]??9)-(POS_ORD[b.pos]??9);if(d!==0)return d;const t=toiOf(b)-toiOf(a);return t!==0?t:byName(a,b);}),
+          gpOf=p=>{const c=p.blob&&(p.blob['FS|All']||null);const v=c&&c.games!=null?parseFloat(c.games):NaN;return isNaN(v)?0:v;},
+          /* usage sort (2026-12-02): C → W → D, then games played, then TOI per game, then name */
+          skaters=players.filter(p=>!isG(p)&&p.role!=='Not Playing').sort((a,b)=>{const d=(POS_ORD[a.pos]??9)-(POS_ORD[b.pos]??9);if(d!==0)return d;const g=gpOf(b)-gpOf(a);if(g!==0)return g;const t=toiOf(b)-toiOf(a);return t!==0?t:byName(a,b);}),
           notPlaying=players.filter(p=>p.role==='Not Playing').sort(byName);
     const startingGoalie=String(g['Starting Goalie']||'').trim(), goalieStatus=String(g['Goalie Status']||'').trim();
     const card={key,id:String(g['Matchup ID']),team,teamFull:CODE_TO_NAME[team]||team,opp,oppFull:CODE_TO_NAME[opp]||opp,
