@@ -629,10 +629,13 @@ function detailHTML(g){
       const MAP={PTS:'PTS','2PT':'P2','3PT':'P3',FT:'FT',REB:'REB',AST:'AST','3PM':'FG3M',STL:'STL',BLK:'BLK',TOV:'TOV',DD:'DD',TD:'TD'};
       const items=mixStr.split(',').map(x=>{const i=x.lastIndexOf(':');return [x.slice(0,i),parseFloat(x.slice(i+1))];}).filter(x=>x[0]&&!isNaN(x[1]));
       const kv=`<div class="kv"><span class="k">${esc(BOOK)} pts allowed</span><span class="v">${dfsLine}</span><span class="k">Pace</span><span class="v">${raw(g.pace)}</span></div>`;
-      items.sort((a,b)=>(a[1]<0)-(b[1]<0));
       let divided=false;
       // Points by source (2026-11-17): 2PT / 3PT / FT rows sum to a Points parent row; each reads against the matching points-allowed column.
       const SCORE={'2PT':'2-pt','3PT':'3-pt',FT:'FT'}; const ptsShare=items.filter(x=>SCORE[x[0]]).reduce((s,x)=>s+x[1],0); let ptsDone=false;
+      // Positive shares first, biggest on top; deductions after, biggest first. The 2PT/3PT/FT rows sort as one
+      // block by their Points total, then by their own share inside it, so the parent row stays with its children.
+      const gv=x=>SCORE[x[0]]?ptsShare:x[1];
+      items.sort((a,b)=>((a[1]<0)-(b[1]<0))||(Math.abs(gv(b))-Math.abs(gv(a)))||((SCORE[b[0]]?1:0)-(SCORE[a[0]]?1:0))||(Math.abs(b[1])-Math.abs(a[1])));
       const rows=items.map(([lbl,pct])=>{
         let parent=''; if(SCORE[lbl]&&!ptsDone){ptsDone=true;const pp=v.def&&v.def.PTS;const po=pp&&pp[0]!=null?`${fmtAvg(pp[0])}${pp[1]!=null?` <span style="color:var(--muted-2)">(#${pp[1]})</span>`:''}`:'–';const pw=Math.min(100,Math.abs(ptsShare));parent=`<tr><td class="rl">Points</td><td><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><div style="width:70px;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden"><div style="width:${pw}%;height:100%;background:var(--brand)"></div></div><span>${Math.round(ptsShare)}%</span></div></td><td>${po}</td></tr>`;}
         const disp=SCORE[lbl]?'\u00a0\u00a0\u21b3 '+SCORE[lbl]:lbl;
