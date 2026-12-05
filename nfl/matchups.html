@@ -221,8 +221,8 @@ const GROUP_ORDER = ['Passing','Rushing','Receiving','Kicking'];
 const GROUP_SORT_STAT = { Passing:'Pass Yards', Rushing:'Rush Yards', Receiving:'Reception Yards', Kicking:'Kicking Points' };
 const ALL_STATS = [...new Set(Object.values(GROUP_COLS).flatMap(cols=>cols.map(c=>c[1])))];
   // Defense panel stat set — [display, column base]; value col = base + ' Allowed' except the pre-suffixed ones.
-  const DEF_STATS = [['Pts','Points Allowed'],['TDs','Touchdowns'],['Pass Yds','Pass Yards'],['Pass Yds (QB)','Pass Yards (QB)'],['Pass TD','Pass Touchdowns'],['Rush Yds','Rush Yards'],['Rush Yds (RB)','Rush Yards (RB)'],['Rush Yds (QB)','Rush Yards (QB)'],['Car','Rush Attempts'],['Rush TD','Rush Touchdowns'],['Rec','Receptions'],['Rec (WR)','Receptions (WR)'],['Rec (TE)','Receptions (TE)'],['Rec (RB)','Receptions (RB)'],['Rec Yds','Reception Yards'],['Rec Yds (WR)','Reception Yards (WR)'],['Rec Yds (TE)','Reception Yards (TE)'],['Rec Yds (RB)','Reception Yards (RB)'],['Rec TD','Reception Touchdowns'],['FG','Field Goals'],['Kick Pts','Kicking Points'],['DST','DST Points']];
-  const DEF_VAL_COL = b => (b==='DST Points'||b==='Points Allowed') ? b : b+' Allowed';
+  const DEF_STATS = [['Pts','Points Allowed'],['TDs','Touchdowns'],['Pass Yds','Pass Yards'],['Pass Yds (QB)','Pass Yards (QB)'],['Pass TD','Pass Touchdowns'],['Rush Yds','Rush Yards'],['Rush Yds (RB)','Rush Yards (RB)'],['Rush Yds (QB)','Rush Yards (QB)'],['Car','Rush Attempts'],['Rush TD','Rush Touchdowns'],['Rec','Receptions'],['Rec (WR)','Receptions (WR)'],['Rec (TE)','Receptions (TE)'],['Rec (RB)','Receptions (RB)'],['Rec Yds','Reception Yards'],['Rec Yds (WR)','Reception Yards (WR)'],['Rec Yds (TE)','Reception Yards (TE)'],['Rec Yds (RB)','Reception Yards (RB)'],['Rec TD','Reception Touchdowns'],['FG','Field Goals'],['Kick Pts','Kicking Points']];   // DST Points is a fantasy total, not a defensive stat — kept in the data, not shown here
+  const DEF_VAL_COL = b => b==='Points Allowed' ? b : b+' Allowed';
 const fmt1 = v=>{const n=parseFloat(v);return isNaN(n)?'–':n.toFixed(1);};   // always a trailing decimal; toFixed keeps the leading 0
 
 /* ---------- State ---------- */
