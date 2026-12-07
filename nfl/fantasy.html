@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Bettor Results — NFL Fantasy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://hcwolbvmffkmjcxsumwn.supabase.co" crossorigin />
+<style>
+  /* All styles scoped to .wrap so the host page's theme is never touched (same palette as the DFS cards). */
+  .wrap{--page-muted:#6A6377;--brand:#6FD5DC;--glow:rgba(111,213,220,.28);--accent-soft:rgba(111,213,220,.14);--card:#1E1830;--inset:#1d1230;--surface:#2d1b45;--ink:#e8e0f0;--muted:#a89bbe;--muted-2:#7a6b8f;--line:rgba(255,255,255,.10);--line-2:rgba(255,255,255,.06);--good:#6ee7b7;--good-bg:rgba(52,211,153,.16);--warn:#fcd34d;--warn-bg:rgba(251,191,36,.14);--bad:#fca5a5;--radius:14px;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.28);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    max-width:1180px;margin:0 auto;padding:0 12px 48px;background:transparent;color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;}
+  .wrap,.wrap *,.wrap *::before,.wrap *::after{box-sizing:border-box;}
+  .hdr{position:sticky;top:0;z-index:30;}
+  .bar{background:#1E1830;border:1px solid var(--line);margin:0 -12px;padding:10px 12px;border-radius:0 0 14px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .title{font-size:15px;font-weight:700;margin-right:auto;display:flex;align-items:baseline;gap:8px;}
+  .title .count{font-size:11px;font-weight:600;color:var(--brand);background:var(--accent-soft);padding:2px 7px;border-radius:999px;}
+  .field{background:var(--surface);border:1px solid var(--line);border-radius:9px;font-family:var(--font);font-size:13px;color:var(--ink);padding:6px 10px;height:34px;}
+  .field::placeholder{color:var(--muted-2);}
+  .field:focus,.fg input:focus,.fg select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--glow);}
+  .search{flex:0 1 210px;min-width:0;}
+  .icon-btn{height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:600;padding:0 12px;cursor:pointer;white-space:nowrap;}
+  .icon-btn:hover,.icon-btn[aria-expanded="true"]{border-color:var(--brand);color:var(--brand);}
+  .seg{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:0 8px;height:34px;}
+  .seg label{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+  .seg select{background:transparent;border:none;color:var(--ink);font-weight:600;font-size:13px;height:32px;max-width:190px;}
+  .seg select option{color:var(--ink);background:var(--surface);}
+  .tg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px;height:34px;align-items:center;overflow-x:auto;max-width:100%;}
+  .tg button{border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;padding:5px 9px;border-radius:7px;cursor:pointer;white-space:nowrap;}
+  .tg button.t-on{background:var(--brand);color:#0F2A2D;}
+  .settings{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:10px;padding:10px 12px;display:none;max-height:70vh;overflow:auto;}
+  .settings.open{display:block;}
+  .quick{display:flex;flex-wrap:wrap;gap:8px 12px;padding-bottom:10px;border-bottom:1px solid var(--line-2);}
+  .grp{margin-top:10px;}
+  .grp-h{font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--brand);margin:0 0 6px;}
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;}
+  .fg{display:flex;flex-direction:column;gap:3px;}
+  .fg>label{font-size:10.5px;font-weight:700;color:var(--muted);}
+  .fg input,.fg select{background:var(--surface);border:1px solid var(--line);border-radius:8px;font-family:var(--font);font-size:13px;color:var(--ink);padding:5px 8px;height:32px;width:100%;}
+  .fg select option{background:var(--surface);color:var(--ink);}
+  .brow{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:6px;align-items:end;margin-bottom:6px;max-width:560px;}
+  .x-btn{height:32px;width:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);cursor:pointer;}
+  .set-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line-2);flex-wrap:wrap;}
+  .clear-btn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;}
+  .clear-btn:hover{border-color:var(--brand);color:var(--brand);}
+  .grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px;}
+  @media (min-width:680px){.grid{grid-template-columns:repeat(2,1fr);}}
+  @media (min-width:1020px){.grid{grid-template-columns:repeat(3,1fr);}}
+  .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;font-variant-numeric:tabular-nums;}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--edge,var(--line));}
+  .c-head{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 0;cursor:pointer;}
+  .c-main{flex:1;min-width:0;}
+  .c-name{font-size:15px;font-weight:700;line-height:1.2;}
+  .c-sub{margin-top:4px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .tag{font-weight:700;color:var(--ink);background:var(--line-2);border-radius:5px;padding:1px 5px;font-size:10.5px;letter-spacing:.3px;}
+  .tag.inj{background:var(--warn-bg);color:var(--warn);}
+  .tag.flag{color:var(--muted);}
+  .vbadge{flex:none;text-align:center;border-radius:10px;padding:5px 10px;background:var(--accent-soft);min-width:66px;}
+  .vbadge .v{font-size:18px;font-weight:800;line-height:1.05;}
+  .vbadge .k{font-size:8px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-top:2px;}
+  .odds{margin:10px 14px 0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-2);border-radius:9px;overflow:hidden;}
+  .odds .o{padding:6px 4px 5px;text-align:center;border-right:1px solid var(--line-2);}
+  .odds .o:last-child{border-right:none;}
+  .odds .o .k{font-size:8.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted-2);}
+  .odds .o .v{font-size:13.5px;font-weight:700;margin-top:2px;}
+  .expand-row{display:flex;align-items:center;justify-content:space-between;margin:10px 14px 12px;gap:8px;}
+  .mix{font-size:11px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .mix b{color:var(--ink);font-weight:700;}
+  .exp-btn{flex:none;background:none;border:1px solid var(--line);color:var(--brand);font-weight:700;font-size:12px;border-radius:8px;padding:6px 12px;cursor:pointer;}
+  .detail{display:none;border-top:1px solid var(--line);background:var(--inset);padding:6px 14px 14px;}
+  .card.open .detail{display:block;}
+  .panel{margin-top:10px;}
+  .panel-h{font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--brand);margin:0 0 6px;}
+  .mini-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  table.mini{width:100%;border-collapse:collapse;font-size:11.5px;}
+  table.mini th,table.mini td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line-2);white-space:nowrap;}
+  table.mini th:first-child,table.mini td:first-child{text-align:left;color:var(--muted);font-weight:600;}
+  table.mini thead th{color:var(--muted-2);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line);}
+  table.mini td{font-weight:600;}
+  td.neg{color:var(--bad);}
+  .src{font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted-2);}
+  .src.p{color:var(--good);}
+  .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:11.5px;margin-bottom:6px;}
+  .kv div{background:var(--surface);border-radius:7px;padding:5px 6px;text-align:center;}
+  .kv .k{display:block;font-size:8.5px;font-weight:700;text-transform:uppercase;color:var(--muted-2);letter-spacing:.4px;}
+  .kv .v{font-weight:700;}
+  .note-sm{font-size:10px;color:var(--muted-2);margin-top:5px;}
+  .state{text-align:center;padding:60px 20px;color:var(--page-muted);}
+  .state h3{color:var(--ink);margin:0 0 6px;font-size:16px;}
+  .spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;margin:0 auto 14px;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion:reduce){.spinner{animation-duration:1.6s;}}
+  @media (max-width:560px){
+    .bar{padding:7px 10px;gap:6px;}
+    .title{font-size:13.5px;width:100%;}
+    .field,.icon-btn,.seg,.tg{height:30px;font-size:12px;}
+    .search{flex:1 1 140px;}
+    .tg button{padding:4px 7px;font-size:11px;}
+    .seg select{font-size:12px;max-width:150px;}
+    .brow{grid-template-columns:1fr 1fr 1fr auto;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="bar">
+      <div class="title"><span>NFL Fantasy</span><span class="count" id="count">—</span></div>
+      <input class="field search" id="search" type="search" placeholder="Search player…" autocomplete="off" aria-label="Search player" />
+      <div class="seg"><label for="presetSel">Scoring</label>
+        <select id="presetSel"></select>
+      </div>
+      <button class="icon-btn" id="setToggle" aria-expanded="false">Settings</button>
+      <div class="tg" id="posTg" role="group" aria-label="Position"></div>
+      <div class="seg"><label for="gameSel">Game</label><select id="gameSel"><option value="">All games</option></select></div>
+    </div>
+    <div class="settings" id="settings"></div>
+  </div>
+  <div id="content"><div class="state"><div class="spinner"></div><p>Loading…</p></div></div>
+  <div class="grid" id="grid" hidden></div>
+</div>
+
+<script>
+/* ============================================================
+   NFL FANTASY — FootballFantasyProj (footballFantasy.js) holds EXPECTED RAW STATS + prop ladders per player.
+   All scoring happens here, from the settings below; changing a setting re-scores from memory (no refetch).
+   Ladder math is a port of footballDFS.js (survivalProbAt_ / countSurvival_): keep them identical.
+   ============================================================ */
+const SUPABASE_URL = "https://hcwolbvmffkmjcxsumwn.supabase.co";
+const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhjd29sYnZtZmZrbWpjeHN1bXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNDQzMTIsImV4cCI6MjA1NTkyMDMxMn0.tM4RwXZpZM6ZHuFFMhWcKYLT3E4NA6Ig90CHw7QtJf0";
+const TABLE = "FootballFantasyProj";
+const LOG_TABLE = "FootballGameLogs";
+const SEASON = 2026;
+const CACHE_NAME = "nflfantasy-v1", CACHE_TTL = 3 * 60 * 1000, PAGE_SIZE = 1000;
+const SLIM = ['Player Key','Player Name','Team','Opponent','Position','Game Time','Kickoff','Home/Away','Matchup','Spread','Total','Team Implied','Injury','Stats','Flags'];
+
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v=>{const x=parseFloat(v);return isNaN(x)?null:x;};
+const f1 = v=>v==null||isNaN(v)?'—':(Math.round(v*10)/10).toFixed(1);
+const f2 = v=>v==null||isNaN(v)?'—':(Math.round(v*100)/100).toFixed(2);
+
+/* ---------- Scoring presets (default = ESPN standard with half PPR + 6-pt passing TD) ---------- */
+const ESPN_TIERS = [[0,5],[6,4],[13,3],[17,1],[27,0],[34,-1],[45,-3],[null,-5]];
+const YAHOO_TIERS = [[0,10],[6,7],[13,4],[20,1],[27,0],[34,-1],[null,-4]];
+const BASE = {
+  py:0.04, ptd:6, int:-2, pa:0, pc:0, pinc:0, pfd:0,
+  ry:0.1, rtd:6, ra:0, rfd:0,
+  rec:0.5, tePrem:0, rcy:0.1, rctd:6, tgt:0, rcfd:0,
+  fum:-2, two:2, rettd:6,
+  fgMode:'bands', fg039:3, fg4049:4, fg5059:5, fg60:6, fgYd:0.1, fgMiss:-1, pat:1, patMiss:0,
+  dstSack:1, dstInt:2, tiers:'espn',
+  bonuses:[],
+};
+const PRESETS = {
+  'espn-half6': {label:'ESPN · Half PPR · 6-pt pass TD', s:{}},
+  'espn':       {label:'ESPN standard', s:{rec:0, ptd:4}},
+  'espn-ppr':   {label:'ESPN PPR', s:{rec:1, ptd:4}},
+  'yahoo':      {label:'Yahoo (half PPR)', s:{rec:0.5, ptd:4, int:-1, fg60:5, fgMiss:0, tiers:'yahoo'}},
+};
+const DEFAULT_PRESET = 'espn-half6';
+const presetSettings = k=>Object.assign(JSON.parse(JSON.stringify(BASE)), JSON.parse(JSON.stringify((PRESETS[k]||PRESETS[DEFAULT_PRESET]).s)));
+
+/* Labels + settings keys for the offense stats (Stats JSON key -> [label, weight key]) */
+const OFF_STATS = [
+  ['py','Pass Yds','py'],['ptd','Pass TD','ptd'],['int','INT','int'],['pa','Pass Att','pa'],['pc','Completions','pc'],['pinc','Incompletions','pinc'],['pfd','Pass 1st Downs','pfd'],
+  ['ry','Rush Yds','ry'],['rtd','Rush TD','rtd'],['ra','Rush Att','ra'],['rfd','Rush 1st Downs','rfd'],
+  ['rec','Receptions','rec'],['rcy','Rec Yds','rcy'],['rctd','Rec TD','rctd'],['tgt','Targets','tgt'],['rcfd','Rec 1st Downs','rcfd'],
+  ['fum','Fumbles Lost','fum'],['two','2-Pt Conv','two'],['rettd','Return TD','rettd'],
+];
+const BONUS_STATS = {py:'Pass Yds', ry:'Rush Yds', rcy:'Rec Yds', rec:'Receptions', ptd:'Pass TD', fg:'Field Goals'};
+const SRC_LABEL = {p:'mkt', q:'ratio', r:'rate', m:'model'};
+
+/* ---------- Ladder math (port of footballDFS.js) ---------- */
+function poissonSurv(l,k){ if(k<=0)return 1; let t=Math.exp(-l),c=t; for(let i=1;i<k;i++){t*=l/i;c+=t;} return Math.max(0,1-c); }
+function countSurv(L,k){
+  if(k<=0)return 1; const P={}; L.k.forEach((kk,i)=>P[kk]=L.p[i]);
+  const k0=L.k[0], kt=L.k[L.k.length-1];
+  if(P[k]!=null)return P[k];
+  if(k<k0)return L.l==null?1:poissonSurv(L.l,k);
+  if(k>kt){const pt=P[kt]; if(pt<=0)return 0; if(L.h!=null&&L.h>0){const a=poissonSurv(L.h,kt);return a>0?pt*poissonSurv(L.h,k)/a:0;} return pt*Math.pow(L.r,k-kt);}
+  let lo=k0,hi=kt; for(const kk of L.k){if(kk<k)lo=kk;else{hi=kk;break;}}
+  const a=P[lo],b=P[hi]; if(a<=0)return 0; if(b<=0)return a*Math.pow(.5,k-lo); return a*Math.pow(b/a,(k-lo)/(hi-lo));
+}
+function yardSurv(pts,t){ // survivalProbAt_
+  if(t<=0)return 1; let x0=0,p0=1;
+  for(const [x,p] of pts){ if(t<=x)return p0+(p-p0)*(t-x0)/(x-x0); x0=x;p0=p; }
+  const last=pts[pts.length-1];
+  if(pts.length>=2){const prev=pts[pts.length-2]; const slope=(prev[1]-last[1])/(last[0]-prev[0]); if(slope>1e-9)return Math.max(0,last[1]-slope*(t-last[0]));}
+  return Math.max(0,last[1]*Math.max(0,1-(t-last[0])/Math.max(1,last[0]*.25)));
+}
+/* P(stat >= t): the stat's own ladder when it has one, else Poisson on its mean (counts only) */
+function probAtLeast(st,t){
+  if(!st)return 0;
+  if(Array.isArray(st.L))return yardSurv(st.L,t);
+  if(st.L&&st.L.k)return countSurv(st.L,Math.ceil(t));
+  return st.e>0?poissonSurv(st.e,Math.ceil(t)):0;
+}
+function normCdf(x){const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2);const p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p;}
+function expectedTier(mu,sd,tiers){ // expectedPaTier_ with any tier table
+  let acc=0,prev=-Infinity;
+  for(const [ub,pts] of tiers){const hi=ub==null?Infinity:ub+.5;const pHi=hi===Infinity?1:normCdf((hi-mu)/sd);const pLo=prev===-Infinity?0:normCdf((prev-mu)/sd);acc+=(pHi-pLo)*pts;prev=hi;}
+  return acc;
+}
+const tierTable = S => S.tiers==='yahoo'?YAHOO_TIERS:ESPN_TIERS;
+
+/* ---------- Score one player: { total, rows:[[label, expected, pts, src]] } ---------- */
+function score(p,S){
+  const st=p.stats||{}, rows=[]; let total=0;
+  const add=(label,e,w,src)=>{ if(e==null||!w||Math.abs(e)<0.005)return; const pts=e*w; total+=pts; rows.push([label,e,pts,src]); };
+  if(p.pos==='DST'){
+    const tier=expectedTier(st.mu,st.sd||9.5,tierTable(S)); total+=tier; rows.push(['Points allowed tier (opp '+f1(st.mu)+')',null,tier,'m']);
+    add('Sacks',st.sk&&st.sk.e,S.dstSack,'m'); add('Interceptions',st.dint&&st.dint.e,S.dstInt,'m');
+    if(st.rare!=null){total+=st.rare;rows.push(['Fumble rec / TDs / safeties / blocks',null,st.rare,'m']);}
+  } else if(p.pos==='K'){
+    const fg=st.fg&&st.fg.e||0, b=st.fgb||[.6,.27,.12,.01];
+    if(S.fgMode==='decimal') add('FG (avg '+f1(st.fgd)+' yd)',fg,S.fgYd*(st.fgd||38.5),st.fg&&st.fg.s);
+    else { add('FG 0-39',fg*b[0],S.fg039,st.fg&&st.fg.s); add('FG 40-49',fg*b[1],S.fg4049,st.fg&&st.fg.s); add('FG 50-59',fg*b[2],S.fg5059,st.fg&&st.fg.s); add('FG 60+',fg*b[3],S.fg60,st.fg&&st.fg.s); }
+    add('PAT',st.pat&&st.pat.e,S.pat,st.pat&&st.pat.s);
+    add('Missed FG',st.fgm&&st.fgm.e,S.fgMiss,'q'); add('Missed PAT',st.patm&&st.patm.e,S.patMiss,'q');
+  } else {
+    for(const [k,label,wk] of OFF_STATS){
+      let e=st[k]&&st[k].e, src=st[k]&&st[k].s;
+      if(k==='pinc'){ if(st.pa&&st.pc){e=Math.max(0,st.pa.e-st.pc.e);src='q';} else e=null; }
+      let w=S[wk]; if(k==='rec'&&p.pos==='TE')w+=S.tePrem;
+      add(label,e,w,src);
+    }
+  }
+  for(const b of S.bonuses||[]){
+    if(!b.pts||!b.stat)continue;
+    const s=b.stat==='fg'?st.fg:st[b.stat]; if(!s)continue;
+    if(b.pos&&b.pos!==p.pos)continue;
+    const pr=probAtLeast(s,b.min); if(pr>0){const pts=pr*b.pts;total+=pts;rows.push([BONUS_STATS[b.stat]+' '+b.min+'+ bonus ('+Math.round(pr*100)+'%)',null,pts,s.s]);}
+  }
+  return {total,rows};
+}
+
+/* ---------- Score one past game from a FootballGameLogs row (exact, for the history panel) ---------- */
+function scoreLog(r,pos,S){
+  const g=k=>num(r[k])||0; let t=0;
+  if(pos==='K'){
+    if(S.fgMode==='decimal') t+=S.fgYd*g('fg_made_distance');
+    else t+=S.fg039*(g('fg_made_0_19')+g('fg_made_20_29')+g('fg_made_30_39'))+S.fg4049*g('fg_made_40_49')+S.fg5059*g('fg_made_50_59')+S.fg60*g('fg_made_60_');
+    t+=S.pat*g('pat_made')+S.fgMiss*g('fg_missed')+S.patMiss*g('pat_missed');
+    return t;
+  }
+  const rec=S.rec+(pos==='TE'?S.tePrem:0);
+  t+=S.py*g('passing_yards')+S.ptd*g('passing_tds')+S.int*g('passing_interceptions')+S.pa*g('attempts')+S.pc*g('completions')+S.pinc*(g('attempts')-g('completions'))+S.pfd*g('passing_first_downs');
+  t+=S.ry*g('rushing_yards')+S.rtd*g('rushing_tds')+S.ra*g('carries')+S.rfd*g('rushing_first_downs');
+  t+=rec*g('receptions')+S.rcy*g('receiving_yards')+S.rctd*g('receiving_tds')+S.tgt*g('targets')+S.rcfd*g('receiving_first_downs');
+  t+=S.fum*g('fumbles_lost_total')+S.two*(g('passing_2pt_conversions')+g('rushing_2pt_conversions')+g('receiving_2pt_conversions'))+S.rettd*g('special_teams_tds');
+  const map={py:'passing_yards',ry:'rushing_yards',rcy:'receiving_yards',rec:'receptions',ptd:'passing_tds'};
+  for(const b of S.bonuses||[]){ if(!b.pts||!map[b.stat]||(b.pos&&b.pos!==pos))continue; if(g(map[b.stat])>=b.min)t+=b.pts; }
+  return t;
+}
+
+/* ---------- State ---------- */
+let ALL=[], presetKey=DEFAULT_PRESET, S=presetSettings(DEFAULT_PRESET), POS='ALL', GAME='', Q='';
+const OPEN=new Set(), LOGS={};
+const els={grid:document.getElementById('grid'),content:document.getElementById('content'),count:document.getElementById('count'),search:document.getElementById('search'),
+  presetSel:document.getElementById('presetSel'),setToggle:document.getElementById('setToggle'),settings:document.getElementById('settings'),posTg:document.getElementById('posTg'),gameSel:document.getElementById('gameSel')};
+
+/* The user's own settings persist in this browser (localStorage); nothing leaves the device. */
+function loadSettings(){
+  try{
+    const raw=localStorage.getItem('nflFantasySettings');
+    if(!raw)return; const o=JSON.parse(raw);
+    presetKey=o.preset&&(PRESETS[o.preset]||o.preset==='custom')?o.preset:DEFAULT_PRESET;
+    S=Object.assign(presetSettings(presetKey==='custom'?DEFAULT_PRESET:presetKey),o.s||{});
+  }catch(e){}
+}
+function saveSettings(){
+  try{localStorage.setItem('nflFantasySettings',JSON.stringify({preset:presetKey,s:S}));}catch(e){}
+}
+
+/* ---------- Settings panel ---------- */
+const NUM_FIELDS = [
+  ['Passing',[['py','Per pass yard'],['ptd','Pass TD'],['int','Interception'],['pa','Pass attempt'],['pc','Completion'],['pinc','Incompletion'],['pfd','Pass 1st down']]],
+  ['Rushing',[['ry','Per rush yard'],['rtd','Rush TD'],['ra','Rush attempt'],['rfd','Rush 1st down']]],
+  ['Receiving',[['rec','Reception'],['tePrem','TE premium (per rec)'],['rcy','Per rec yard'],['rctd','Rec TD'],['tgt','Target'],['rcfd','Rec 1st down']]],
+  ['Misc',[['fum','Fumble lost'],['two','2-pt conversion'],['rettd','Return TD']]],
+  ['Kicking',[['fg039','FG 0-39'],['fg4049','FG 40-49'],['fg5059','FG 50-59'],['fg60','FG 60+'],['fgYd','Decimal: per FG yard'],['fgMiss','Missed FG'],['pat','PAT'],['patMiss','Missed PAT']]],
+  ['Defense',[['dstSack','Sack'],['dstInt','Interception']]],
+];
+function quickRow(){
+  const sel=(id,label,opts,val)=>`<div class="fg"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v,t])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${t}</option>`).join('')}</select></div>`;
+  return `<div class="quick">
+    ${sel('q_rec','Reception',[[0,'0 (standard)'],[0.5,'0.5 (half PPR)'],[1,'1 (PPR)']],S.rec)}
+    ${sel('q_ptd','Pass TD',[[4,'4 pts'],[6,'6 pts']],S.ptd)}
+    ${sel('q_te','TE premium',[[0,'None'],[0.5,'+0.5'],[1,'+1']],S.tePrem)}
+    ${sel('q_fg','Kicker',[['bands','Distance bands'],['decimal','Decimal (per yard)']],S.fgMode)}
+    ${sel('q_tiers','Defense pts allowed',[['espn','ESPN tiers'],['yahoo','Yahoo tiers']],S.tiers)}
+  </div>`;
+}
+function renderSettings(){
+  let h=quickRow();
+  for(const [g,fields] of NUM_FIELDS){
+    h+=`<div class="grp"><div class="grp-h">${g}</div><div class="fgrid">`+fields.map(([k,l])=>`<div class="fg"><label for="w_${k}">${l}</label><input id="w_${k}" data-w="${k}" type="number" step="any" inputmode="decimal" value="${S[k]}"></div>`).join('')+`</div></div>`;
+  }
+  h+=`<div class="grp"><div class="grp-h">Bonuses</div><div id="bonusList">`+(S.bonuses||[]).map((b,i)=>`<div class="brow">
+      <div class="fg"><label>Stat</label><select data-b="${i}" data-bk="stat">${Object.entries(BONUS_STATS).map(([k,l])=>`<option value="${k}"${b.stat===k?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="fg"><label>At least</label><input data-b="${i}" data-bk="min" type="number" step="any" value="${b.min}"></div>
+      <div class="fg"><label>Points</label><input data-b="${i}" data-bk="pts" type="number" step="any" value="${b.pts}"></div>
+      <button class="x-btn" data-bdel="${i}" aria-label="Remove bonus">×</button></div>`).join('')+`</div>
+    <button class="clear-btn" id="addBonus">Add bonus</button></div>`;
+  h+=`<div class="set-foot"><button class="clear-btn" id="resetSet">Reset to preset</button></div>`;
+  els.settings.innerHTML=h;
+}
+function markCustom(){ presetKey='custom'; syncPresetSel(); }
+function syncPresetSel(){
+  els.presetSel.innerHTML=Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')+(presetKey==='custom'?'<option value="custom">Custom</option>':'');
+  els.presetSel.value=presetKey;
+}
+function onSettingsChanged(rerenderPanel){ saveSettings(); if(rerenderPanel)renderSettings(); render(); }
+els.settings.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='q_rec'){S.rec=+t.value;markCustom();onSettingsChanged(true);return;}
+  if(t.id==='q_ptd'){S.ptd=+t.value;markCustom();onSettingsChanged(true);return;}
+  if(t.id==='q_te'){S.tePrem=+t.value;markCustom();onSettingsChanged(true);return;}
+  if(t.id==='q_fg'){S.fgMode=t.value;markCustom();onSettingsChanged(false);return;}
+  if(t.id==='q_tiers'){S.tiers=t.value;markCustom();onSettingsChanged(false);return;}
+  if(t.dataset.w){const v=parseFloat(t.value);S[t.dataset.w]=isNaN(v)?0:v;markCustom();onSettingsChanged(['rec','ptd','tePrem'].includes(t.dataset.w));return;}
+  if(t.dataset.b!=null){const b=S.bonuses[+t.dataset.b];const k=t.dataset.bk;b[k]=k==='stat'?t.value:(parseFloat(t.value)||0);markCustom();onSettingsChanged(false);}
+});
+els.settings.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.id==='addBonus'){S.bonuses=(S.bonuses||[]).concat([{stat:'ry',min:100,pts:3}]);markCustom();onSettingsChanged(true);}
+  else if(t.dataset.bdel!=null){S.bonuses.splice(+t.dataset.bdel,1);markCustom();onSettingsChanged(true);}
+  else if(t.id==='resetSet'){if(presetKey==='custom')presetKey=DEFAULT_PRESET;S=presetSettings(presetKey);syncPresetSel();onSettingsChanged(true);}
+});
+els.presetSel.addEventListener('change',()=>{presetKey=els.presetSel.value;S=presetSettings(presetKey);syncPresetSel();onSettingsChanged(true);});
+els.setToggle.addEventListener('click',()=>{const o=els.settings.classList.toggle('open');els.setToggle.setAttribute('aria-expanded',o);});
+
+/* ---------- Filters ---------- */
+const POS_LIST=['ALL','QB','RB','WR','TE','FLEX','K','DST'];
+els.posTg.innerHTML=POS_LIST.map(p=>`<button data-pos="${p}" class="${p===POS?'t-on':''}">${p==='ALL'?'All':p}</button>`).join('');
+els.posTg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;POS=b.dataset.pos;els.posTg.querySelectorAll('button').forEach(x=>x.classList.toggle('t-on',x===b));render();});
+els.gameSel.addEventListener('change',()=>{GAME=els.gameSel.value;render();});
+let qT; els.search.addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(()=>{Q=els.search.value.trim().toLowerCase();render();},120);});
+
+/* ---------- Render ---------- */
+const POS_EDGE={QB:'#c4b5fd',RB:'#6ee7b7',WR:'#7dd3fc',TE:'#fcd34d',K:'#a89bbe',DST:'#fca5a5'};
+const FLAG_LABEL={'team-change':'Team change','thin-sample':'Small sample','no-history':'No history'};
+function visible(){
+  const now=Date.now();
+  return ALL.filter(p=>{
+    if(p.kick&&p.kick<=now)return false;
+    if(POS==='FLEX'){if(!['RB','WR','TE'].includes(p.pos))return false;}
+    else if(POS!=='ALL'&&p.pos!==POS)return false;
+    if(GAME&&p.game!==GAME)return false;
+    if(Q&&!p.name.toLowerCase().includes(Q))return false;
+    return true;
+  });
+}
+function mixLine(sc){
+  const pos=sc.rows.filter(r=>r[2]>0).sort((a,b)=>b[2]-a[2]).slice(0,3);
+  return pos.map(r=>`${esc(r[0].replace(/ \(.*$/,''))} <b>${f1(r[2])}</b>`).join(' · ');
+}
+function cardHTML(p,sc){
+  const flags=(p.flags||'').split(',').filter(Boolean).map(f=>`<span class="tag flag">${esc(FLAG_LABEL[f]||f)}</span>`).join('');
+  const open=OPEN.has(p.key);
+  return `<div class="card${open?' open':''}" data-key="${esc(p.key)}" style="--edge:${POS_EDGE[p.pos]||'var(--line)'}">
+    <div class="c-head" data-act="toggle">
+      <div class="c-main"><div class="c-name">${esc(p.name)}</div>
+        <div class="c-sub"><span class="tag">${esc(p.pos)}</span>${esc(p.team)} ${p.home==='Home'?'vs':'@'} ${esc(p.opp)} · ${esc(p.time.replace(/ ET.*$/,' ET'))}${p.inj?`<span class="tag inj">${esc(p.inj)}</span>`:''}${flags}</div></div>
+      <div class="vbadge"><div class="v">${f1(sc.total)}</div><div class="k">Proj pts</div></div>
+    </div>
+    <div class="odds"><div class="o"><div class="k">Team total</div><div class="v">${f1(p.implied)}</div></div><div class="o"><div class="k">Spread</div><div class="v">${p.spread==null?'—':(p.spread>0?'+':'')+p.spread}</div></div><div class="o"><div class="k">O/U</div><div class="v">${p.total==null?'—':p.total}</div></div><div class="o"><div class="k">Rank</div><div class="v">${p._rank?'#'+p._rank:'—'}</div></div></div>
+    <div class="expand-row"><div class="mix">${mixLine(sc)}</div><button class="exp-btn" data-act="toggle" aria-expanded="${open}">${open?'Hide':'Details'}</button></div>
+    <div class="detail">${open?detailHTML(p,sc):''}</div>
+  </div>`;
+}
+function detailHTML(p,sc){
+  const rows=sc.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]==null?'':f2(r[1])}</td><td class="${r[2]<0?'neg':''}">${f2(r[2])}</td><td><span class="src ${r[3]==='p'?'p':''}">${SRC_LABEL[r[3]]||''}</span></td></tr>`).join('');
+  return `<div class="panel"><div class="panel-h">Projection</div><div class="mini-scroll"><table class="mini"><thead><tr><th>Stat</th><th>Expected</th><th>Pts</th><th></th></tr></thead><tbody>${rows}<tr><td><b>Total</b></td><td></td><td><b>${f2(sc.total)}</b></td><td></td></tr></tbody></table></div></div>
+    ${p.pos==='DST'?'':`<div class="panel"><div class="panel-h">Games this season (your scoring)</div><div data-logs="${esc(p.key)}">${logsHTML(p)}</div></div>`}`;
+}
+function logsHTML(p){
+  const L=LOGS[p.key];
+  if(L===undefined){fetchLogs(p);return '<div class="note-sm">Loading…</div>';}
+  if(L==='loading')return '<div class="note-sm">Loading…</div>';
+  if(L===null||!L.length)return '<div class="note-sm">No games found.</div>';
+  const pts=L.map(r=>scoreLog(r,p.pos,S)), sorted=pts.slice().sort((a,b)=>a-b);
+  const med=sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2;
+  const proj=score(p,S).total, beat=pts.filter(x=>x>=proj).length;
+  return `<div class="kv"><div><span class="k">Median</span><span class="v">${f1(med)}</span></div><div><span class="k">High / Low</span><span class="v">${f1(sorted[sorted.length-1])} / ${f1(sorted[0])}</span></div><div><span class="k">Beat proj</span><span class="v">${beat}/${pts.length}</span></div></div>
+    <div class="mini-scroll"><table class="mini"><thead><tr><th>Week</th><th>Opp</th><th>Pts</th></tr></thead><tbody>${L.map((r,i)=>`<tr><td>${esc(r.week)}${r.season_type==='POST'?' (P)':''}</td><td>${esc(r.opponent_team||'')}</td><td>${f1(pts[i])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function fetchLogs(p){
+  LOGS[p.key]='loading';
+  const cols=['player_display_name','team','opponent_team','season','week','season_type','attempts','completions','passing_yards','passing_tds','passing_interceptions','passing_first_downs','carries','rushing_yards','rushing_tds','rushing_first_downs','receptions','targets','receiving_yards','receiving_tds','receiving_first_downs','fumbles_lost_total','passing_2pt_conversions','rushing_2pt_conversions','receiving_2pt_conversions','special_teams_tds','fg_made','fg_att','fg_missed','fg_made_0_19','fg_made_20_29','fg_made_30_39','fg_made_40_49','fg_made_50_59','fg_made_60_','fg_made_distance','pat_made','pat_missed'];
+  const q=sel=>`${SUPABASE_URL}/rest/v1/${LOG_TABLE}?select=${sel}&player_display_name=eq.${encodeURIComponent(p.name)}&season=eq.${SEASON}&order=week.desc&limit=25`;
+  const get=async url=>{const r=await fetch(url,{headers:{apikey:ANON_KEY,Authorization:'Bearer '+ANON_KEY}});if(!r.ok)throw new Error(r.status);return r.json();};
+  let rows=null;
+  try{rows=await get(q(cols.join(',')));}catch(e){try{rows=await get(q('*'));}catch(e2){rows=null;}}
+  LOGS[p.key]=rows;
+  const host=els.grid.querySelector(`[data-logs="${CSS.escape(p.key)}"]`); if(host)host.innerHTML=logsHTML(p);
+}
+function render(){
+  const list=visible().map(p=>({p,sc:score(p,S)})).sort((a,b)=>b.sc.total-a.sc.total);
+  // rank within position across the whole (unfiltered by search/game) upcoming pool
+  const byPos={}; ALL.filter(p=>!(p.kick&&p.kick<=Date.now())).map(p=>({p,t:score(p,S).total})).sort((a,b)=>b.t-a.t).forEach(({p})=>{byPos[p.pos]=(byPos[p.pos]||0)+1;p._rank=byPos[p.pos];});
+  els.count.textContent=list.length;
+  if(!list.length){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML='<div class="state"><h3>No players match</h3></div>';return;}
+  els.content.hidden=true;els.grid.hidden=false;
+  els.grid.innerHTML=list.map(({p,sc})=>cardHTML(p,sc)).join('');
+}
+els.grid.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act="toggle"]'); if(!a)return;
+  const card=a.closest('.card'); const key=card.dataset.key;
+  if(OPEN.has(key))OPEN.delete(key); else OPEN.add(key);
+  const p=ALL.find(x=>x.key===key); const sc=score(p,S);
+  card.outerHTML=cardHTML(p,sc);
+});
+
+/* ---------- Data ---------- */
+function toPlayer(r){
+  let stats=r['Stats']; if(typeof stats==='string'){try{stats=JSON.parse(stats);}catch(e){stats={};}}
+  const kick=r['Kickoff']?Date.parse(r['Kickoff']):null;
+  return {key:r['Player Key'],name:r['Player Name'],team:r['Team'],opp:r['Opponent'],pos:r['Position'],time:r['Game Time']||'',kick:isNaN(kick)?null:kick,
+    home:r['Home/Away'],game:[r['Team'],r['Opponent']].sort().join(' / '),spread:num(r['Spread']),total:num(r['Total']),implied:num(r['Team Implied']),inj:r['Injury']||'',flags:r['Flags']||'',stats:stats||{}};
+}
+async function fetchAll(){
+  const url=`${SUPABASE_URL}/rest/v1/${TABLE}?select=${encodeURIComponent(SLIM.map(c=>'"'+c+'"').join(','))}`;
+  let out=[],offset=0;
+  while(true){
+    const res=await fetch(url,{headers:{apikey:ANON_KEY,Authorization:'Bearer '+ANON_KEY,'Range-Unit':'items',Range:`${offset}-${offset+PAGE_SIZE-1}`}});
+    if(!res.ok)throw new Error('Supabase '+res.status);
+    const rows=await res.json(); out=out.concat(rows);
+    if(rows.length<PAGE_SIZE)break; offset+=PAGE_SIZE;
+  }
+  return out;
+}
+async function cacheGet(){if(location.protocol==='file:'||!('caches'in self))return null;try{const c=await caches.open(CACHE_NAME);const r=await c.match('/fantasy');return r?await r.json():null;}catch(e){return null;}}
+async function cacheSet(obj){if(location.protocol==='file:'||!('caches'in self))return;try{const c=await caches.open(CACHE_NAME);await c.put('/fantasy',new Response(JSON.stringify(obj),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
+function ingest(rows){
+  ALL=rows.map(toPlayer).filter(p=>p.key&&p.pos);
+  const games=[...new Set(ALL.filter(p=>!(p.kick&&p.kick<=Date.now())).map(p=>p.game))].sort();
+  els.gameSel.innerHTML='<option value="">All games</option>'+games.map(g=>`<option${g===GAME?' selected':''}>${esc(g)}</option>`).join('');
+  render();
+}
+async function boot(){
+  loadSettings(); syncPresetSel(); renderSettings();
+  const cached=await cacheGet();
+  const warm=cached&&Array.isArray(cached.rows)&&cached.rows.length;
+  if(warm){ingest(cached.rows); if(Date.now()-cached.t<=CACHE_TTL)return;}
+  try{
+    let rows=await fetchAll();
+    if(!rows.length){await new Promise(r=>setTimeout(r,500));rows=await fetchAll();}   // landed mid delete+insert
+    if(rows.length){ingest(rows);cacheSet({t:Date.now(),rows});}
+    else if(!warm){els.content.innerHTML='<div class="state"><h3>Nothing to show yet</h3><p>Check back once this week\'s lines are posted.</p></div>';}
+  }catch(e){
+    if(!warm)els.content.innerHTML='<div class="state"><h3>Couldn\'t load right now</h3><p>Please refresh in a moment.</p></div>';
+  }
+}
+boot();
+</script>
+</body>
+</html>
