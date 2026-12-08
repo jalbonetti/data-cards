@@ -50,8 +50,6 @@
   .x-btn{height:28px;width:28px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer;}
   .mini-btn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:7px;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;font-family:inherit;}
   .mini-btn:hover{border-color:var(--brand);color:var(--brand);}
-  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;padding:3px 0;}
-  .chk input{accent-color:var(--brand);width:15px;height:15px;margin:0;}
   .set-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line-2);}
   .clear-btn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;font-size:12px;font-weight:600;padding:6px 12px;cursor:pointer;font-family:inherit;}
   .clear-btn:hover{border-color:var(--brand);color:var(--brand);}
@@ -167,8 +165,8 @@ const jparse = (v,d)=>{if(v==null)return d;if(typeof v!=='string')return v;try{r
 
 /* ---------- Default scoring: ESPN standard, half PPR, 6-pt passing TD, 5 pts for any FG of 50+ ---------- */
 const ESPN_PA = [[0,5],[6,4],[13,3],[17,1],[27,0],[34,-1],[45,-3],[null,-5]];
-const YAHOO_PA = [[0,10],[6,7],[13,4],[20,1],[27,0],[34,-1],[null,-4]];
-const COMMON_YA = [[99,5],[199,3],[299,2],[349,0],[399,-1],[449,-3],[499,-5],[549,-6],[null,-7]];
+// common yards-allowed tiers (the custom set most platforms offer)
+const DEFAULT_YA = [[99,5],[199,3],[299,2],[349,0],[399,-1],[449,-3],[499,-5],[549,-6],[null,-7]];
 const DEFAULTS = {
   pyPer:25, ptd:6, int:-2, pc:0, pinc:0, pa:0, pfd:0,
   ryPer:10, rtd:6, ra:0, rfd:0,
@@ -177,7 +175,7 @@ const DEFAULTS = {
   bonuses:[],
   fgMode:'bands', fg039:3, fg4049:4, fg5059:5, fg60:5, fgYd:0.1, fgMiss:-1, pat:1, patMiss:0,
   dstSack:1, dstInt:2, dstFr:2, dstTd:6, dstSf:2, dstBlk:2,
-  paTiers:ESPN_PA, yaOn:false, yaTiers:COMMON_YA,
+  paTiers:ESPN_PA, yaTiers:DEFAULT_YA,
 };
 const clone = o=>JSON.parse(JSON.stringify(o));
 const perYd = v=>v>0?1/v:0;   // "yards per point" -> points per yard
@@ -233,7 +231,7 @@ function score(p,S){
   const add=(label,e,w)=>{ if(e==null||!w||Math.abs(e)<0.005)return; const pts=e*w; if(Math.abs(pts)<0.005)return; total+=pts; rows.push([label,e,pts]); };
   if(p.pos==='DST'){
     if(st.mu!=null){const t=expectedTier(st.mu,st.sd||9.5,S.paTiers);total+=t;rows.push(['Points allowed (proj '+f1(st.mu)+')',null,t]);}
-    if(S.yaOn&&st.ya&&st.ya.mu!=null){const t=expectedTier(st.ya.mu,st.ya.sd||60,S.yaTiers);total+=t;rows.push(['Yards allowed (proj '+Math.round(st.ya.mu)+')',null,t]);}
+    if(st.ya&&st.ya.mu!=null&&S.yaTiers.some(x=>+x[1])){const t=expectedTier(st.ya.mu,st.ya.sd||60,S.yaTiers);total+=t;rows.push(['Yards allowed (proj '+Math.round(st.ya.mu)+')',null,t]);}
     add('Sacks',st.sk&&st.sk.e,S.dstSack); add('Interceptions',st.dint&&st.dint.e,S.dstInt); add('Fumble recoveries',st.fr&&st.fr.e,S.dstFr);
     add('D/ST touchdowns',st.td&&st.td.e,S.dstTd); add('Safeties',st.sf&&st.sf.e,S.dstSf); add('Blocked kicks',st.blk&&st.blk.e,S.dstBlk);
   } else if(p.pos==='K'){
@@ -263,7 +261,7 @@ function scoreGame(g,pos,S){
   if(pos==='DST'){
     t+=S.dstSack*v(GD.sk)+S.dstInt*v(GD.int)+S.dstFr*v(GD.fr)+S.dstTd*v(GD.td)+S.dstSf*v(GD.sf)+S.dstBlk*v(GD.blk);
     if(g[GD.pa]!=null)t+=tierPts(+g[GD.pa],S.paTiers);
-    if(S.yaOn&&g[GD.ya]!=null)t+=tierPts(+g[GD.ya],S.yaTiers);
+    if(g[GD.ya]!=null)t+=tierPts(+g[GD.ya],S.yaTiers);
     return t;
   }
   if(pos==='K'){
@@ -292,7 +290,7 @@ const $=id=>document.getElementById(id);
 const els={grid:$('grid'),content:$('content'),count:$('count'),search:$('search'),setToggle:$('setToggle'),settings:$('settings'),posTg:$('posTg'),gameSel:$('gameSel'),sortSel:$('sortSel'),sortDir:$('sortDir'),winSel:$('winSel'),pprSel:$('pprSel')};
 
 /* The user's own settings persist in this browser (localStorage); nothing leaves the device. */
-function loadSettings(){ try{const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'); if(o&&typeof o==='object')S=Object.assign(clone(DEFAULTS),o);}catch(e){} }
+function loadSettings(){ try{const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'); if(o&&typeof o==='object'){delete o.yaOn;S=Object.assign(clone(DEFAULTS),o);}}catch(e){} }
 function saveSettings(){ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(S));}catch(e){} }
 function syncPpr(){ const v=String(S.rec); const has=[...els.pprSel.options].some(o=>o.value===v&&!o.dataset.custom);
   [...els.pprSel.querySelectorAll('option[data-custom]')].forEach(o=>o.remove());
@@ -321,12 +319,11 @@ function renderSettings(){
     ${numIn('fgMiss','Missed FG')}${numIn('pat','PAT made')}${numIn('patMiss','Missed PAT')}</div>`;
   h+=`<div class="grp"><div class="grp-h">Defense / special teams</div>
     ${numIn('dstSack','Sack')}${numIn('dstInt','Interception')}${numIn('dstFr','Fumble recovery')}${numIn('dstTd','Defensive / return TD')}${numIn('dstSf','Safety')}${numIn('dstBlk','Blocked kick')}</div>`;
-  h+=`<div class="grp"><div class="grp-h">Points allowed <span><button class="mini-btn" data-fill="pa:espn">ESPN</button> <button class="mini-btn" data-fill="pa:yahoo">Yahoo</button> <button class="mini-btn" data-tadd="paTiers">Add</button></span></div>
+  h+=`<div class="grp"><div class="grp-h">Points allowed <button class="mini-btn" data-tadd="paTiers">Add</button></div>
     <div class="trow thead"><span>Up to (pts)</span><span>Points</span><span></span></div>${tierRows('paTiers','Points allowed')}
     <div class="note-sm">Blank "up to" = everything above. Tiers read top to bottom.</div></div>`;
-  h+=`<div class="grp"><div class="grp-h">Yards allowed ${S.yaOn?`<span><button class="mini-btn" data-fill="ya:common">Common</button> <button class="mini-btn" data-tadd="yaTiers">Add</button></span>`:''}</div>
-    <label class="chk"><input type="checkbox" id="yaOn"${S.yaOn?' checked':''}> Score yards allowed (off in ESPN standard)</label>
-    ${S.yaOn?`<div class="trow thead"><span>Up to (yds)</span><span>Points</span><span></span></div>${tierRows('yaTiers','Yards allowed')}`:''}</div>`;
+  h+=`<div class="grp"><div class="grp-h">Yards allowed <button class="mini-btn" data-tadd="yaTiers">Add</button></div>
+    <div class="trow thead"><span>Up to (yds)</span><span>Points</span><span></span></div>${tierRows('yaTiers','Yards allowed')}</div>`;
   h+=`</div><div class="set-foot"><button class="clear-btn" id="resetSet">Reset to defaults</button></div>`;
   els.settings.innerHTML=h;
 }
@@ -334,7 +331,6 @@ function changed(rerenderPanel){ saveSettings(); syncPpr(); if(rerenderPanel)ren
 els.settings.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fgMode'){S.fgMode=t.value;changed(true);return;}
-  if(t.id==='yaOn'){S.yaOn=t.checked;changed(true);return;}
   if(t.dataset.w){const v=parseFloat(t.value);S[t.dataset.w]=isNaN(v)?0:v;changed(false);return;}
   if(t.dataset.t){const row=S[t.dataset.t][+t.dataset.ti];const v=parseFloat(t.value);row[+t.dataset.tk]=+t.dataset.tk===0?(isNaN(v)?null:v):(isNaN(v)?0:v);
     if(+t.dataset.tk===0)S[t.dataset.t].sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]);changed(+t.dataset.tk===0);return;}
@@ -344,7 +340,6 @@ els.settings.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t)return;
   if(t.id==='addBonus'){S.bonuses=(S.bonuses||[]).concat([{stat:'ry',min:100,pts:3}]);changed(true);}
   else if(t.dataset.bdel!=null){S.bonuses.splice(+t.dataset.bdel,1);changed(true);}
-  else if(t.dataset.fill){const f={'pa:espn':['paTiers',ESPN_PA],'pa:yahoo':['paTiers',YAHOO_PA],'ya:common':['yaTiers',COMMON_YA]}[t.dataset.fill];S[f[0]]=clone(f[1]);changed(true);}
   else if(t.dataset.tadd){const L=S[t.dataset.tadd];const fin=L.filter(x=>x[0]!=null);const last=fin.length?fin[fin.length-1][0]:0;L.splice(fin.length,0,[last+(t.dataset.tadd==='yaTiers'?50:7),0]);changed(true);}
   else if(t.dataset.tdel){S[t.dataset.tdel].splice(+t.dataset.ti,1);changed(true);}
   else if(t.id==='resetSet'){S=clone(DEFAULTS);changed(true);}
