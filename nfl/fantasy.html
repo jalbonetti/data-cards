@@ -12,22 +12,24 @@
     max-width:1180px;margin:0 auto;padding:0 12px 48px;background:transparent;color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;}
   .wrap,.wrap *,.wrap *::before,.wrap *::after{box-sizing:border-box;}
   .hdr{position:sticky;top:0;z-index:30;}
-  .bar{background:#1E1830;border:1px solid var(--line);margin:0 -12px;padding:8px 12px;border-radius:0 0 14px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;}
+  .bar{background:#1E1830;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);margin:0 -12px;padding:10px 12px;border-radius:0 0 14px 14px;}
+  .bar-top{display:flex;align-items:center;gap:8px;}
+  .bar-row2{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;}
+  .bar-break{display:none;}
   .title{font-size:15px;font-weight:700;margin-right:auto;display:flex;align-items:baseline;gap:8px;}
   .title .count{font-size:11px;font-weight:600;color:var(--brand);background:var(--accent-soft);padding:2px 7px;border-radius:999px;}
-  .field{background:var(--surface);border:1px solid var(--line);border-radius:9px;font-family:var(--font);font-size:13px;color:var(--ink);padding:5px 10px;height:32px;}
+  .field{background:var(--surface);border:1px solid var(--line);border-radius:9px;font-family:var(--font);font-size:13px;color:var(--ink);padding:8px 10px;height:36px;}
   .field::placeholder{color:var(--muted-2);}
   .field:focus,.fg input:focus,.fg select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--glow);}
-  .search{flex:0 1 220px;min-width:0;}
-  .icon-btn{height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:600;padding:0 12px;cursor:pointer;white-space:nowrap;font-family:inherit;}
+  .search{flex:0 1 230px;max-width:230px;min-width:0;margin-right:auto;}
+  .icon-btn{height:36px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:600;padding:0 12px;cursor:pointer;white-space:nowrap;font-family:inherit;}
   .icon-btn:hover,.icon-btn[aria-expanded="true"]{border-color:var(--brand);color:var(--brand);}
-  .brk{flex-basis:100%;height:0;}
-  .seg{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:0 10px;height:32px;}
+  .seg{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:0 10px;height:36px;}
   .seg label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
-  .seg select{background:transparent;border:none;color:var(--ink);font-weight:600;font-size:13px;height:30px;max-width:230px;font-family:inherit;}
+  .seg select{background:transparent;border:none;color:var(--ink);font-weight:600;font-size:13px;height:34px;max-width:230px;font-family:inherit;}
   .seg select option{color:var(--ink);background:var(--surface);}
-  .dir-btn{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;cursor:pointer;}
-  .tg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px;height:32px;align-items:center;overflow-x:auto;max-width:100%;}
+  .dir-btn{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;cursor:pointer;}
+  .tg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px;height:36px;align-items:center;overflow-x:auto;max-width:100%;}
   .tg button{border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;padding:4px 9px;border-radius:7px;cursor:pointer;white-space:nowrap;}
   .tg button.t-on{background:var(--brand);color:#0F2A2D;}
   /* settings */
@@ -102,8 +104,22 @@
   .spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;margin:0 auto 14px;animation:spin .7s linear infinite;}
   @keyframes spin{to{transform:rotate(360deg);}}
   @media (prefers-reduced-motion:reduce){.spinner{animation-duration:1.6s;}}
+  /* desktop / tablet: one flex line like the DFS cards — title left, search + rank + output right; row 2 right-anchored */
+  @media (min-width:680px){
+    .field,.icon-btn,.seg,.tg{height:32px;}
+    .field{padding-top:5px;padding-bottom:5px;}
+    .seg select{height:30px;}
+    .dir-btn{width:26px;height:26px;}
+    .bar{padding-top:8px;padding-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+    .bar-top,.bar-row2{display:contents;}
+    .title{order:1;} .search{order:2;margin-right:0;} .seg-rank{order:3;} .seg-out{order:4;}
+    .bar-break{display:block;flex-basis:100%;height:0;order:87;}
+    .seg-game{order:88;margin-left:auto;} .seg-ppr{order:89;} #posTg{order:90;} #setToggle{order:91;}
+    .settings{margin-top:8px;}
+  }
   @media (max-width:560px){
-    .bar{padding:7px 10px;gap:6px;}
+    .bar{padding:7px 10px;}
+    .bar-row2{margin-top:6px;gap:6px;}
     .title{font-size:13.5px;}
     .field,.icon-btn,.seg,.tg{height:30px;font-size:12px;}
     .search{flex:1 1 140px;}
@@ -120,22 +136,28 @@
 <div class="wrap">
   <div class="hdr">
     <div class="bar">
-      <div class="title"><span>NFL Fantasy</span><span class="count" id="count">—</span></div>
-      <input class="field search" id="search" type="search" placeholder="Search player…" autocomplete="off" aria-label="Search player" />
-      <button class="icon-btn" id="setToggle" aria-expanded="false">Scoring settings</button>
-      <div class="brk"></div>
-      <div class="seg"><label for="sortSel">Rank by</label>
-        <select id="sortSel"><option value="proj">Projection</option><option value="med">Median</option><option value="avg">Average</option><option value="high">High</option><option value="low">Low</option></select>
-        <button class="dir-btn" id="sortDir" title="Toggle direction" aria-label="Toggle sort direction">▼</button>
+      <div class="bar-top">
+        <div class="title"><span>NFL Fantasy</span> <span class="count" id="count">—</span></div>
       </div>
-      <div class="seg"><label for="winSel">Window</label>
-        <select id="winSel"><option value="Full Season|All">Season · All</option><option value="Full Season|loc">Season · Location</option><option value="Last 5 Games|All">L5 · All</option><option value="Last 5 Games|loc">L5 · Location</option></select>
+      <div class="bar-top" style="margin-top:8px;">
+        <input class="field search" id="search" type="search" placeholder="Search player…" autocomplete="off" aria-label="Search player" />
+        <button class="icon-btn" id="setToggle" aria-expanded="false">Scoring settings</button>
       </div>
-      <div class="seg"><label for="pprSel">PPR</label>
-        <select id="pprSel"><option value="0">0</option><option value="0.5">0.5</option><option value="1">1.0</option></select>
+      <div class="bar-row2">
+        <div class="seg seg-rank"><label for="sortSel">Rank by</label>
+          <select id="sortSel"><option value="proj">Projection</option><option value="med">Median</option><option value="avg">Average</option><option value="high">High</option><option value="low">Low</option></select>
+          <button class="dir-btn" id="sortDir" title="Toggle direction" aria-label="Toggle sort direction">▼</button>
+        </div>
+        <div class="seg seg-out"><label for="winSel">Output</label>
+          <select id="winSel"><option value="Full Season|All">Season · All</option><option value="Full Season|loc">Season · Location</option><option value="Last 5 Games|All">L5 · All</option><option value="Last 5 Games|loc">L5 · Location</option></select>
+        </div>
+        <div class="seg seg-game"><label for="gameSel">Game</label><select id="gameSel"><option value="">All games</option></select></div>
+        <div class="seg seg-ppr"><label for="pprSel">PPR</label>
+          <select id="pprSel"><option value="0">0</option><option value="0.5">0.5</option><option value="1">1.0</option></select>
+        </div>
+        <div class="tg" id="posTg" role="group" aria-label="Position"></div>
       </div>
-      <div class="tg" id="posTg" role="group" aria-label="Position"></div>
-      <div class="seg"><label for="gameSel">Game</label><select id="gameSel"><option value="">All games</option></select></div>
+      <div class="bar-break"></div>
     </div>
     <div class="settings" id="settings"></div>
   </div>
@@ -397,7 +419,7 @@ function visible(){
   const now=Date.now();
   return ALL.filter(p=>{
     if(p.kick!=null&&p.kick<=now)return false;
-    if(p.weekEnd!=null&&p.weekEnd<=now)return false;
+    if(p.weekEnd==null||p.weekEnd<=now)return false;   // rows from before the week window (no Week End) are stale
     if(POS==='FLEX'){if(!['RB','WR','TE'].includes(p.pos))return false;}
     else if(POS!=='ALL'&&p.pos!==POS)return false;
     if(GAME&&p.game!==GAME)return false;
@@ -502,7 +524,7 @@ function gameLine(g,pos){
 let VIEW=[];
 function render(){
   const now=Date.now();
-  const pool=ALL.filter(p=>!(p.kick!=null&&p.kick<=now)&&!(p.weekEnd!=null&&p.weekEnd<=now)).map(derive);
+  const pool=ALL.filter(p=>!(p.kick!=null&&p.kick<=now)&&p.weekEnd!=null&&p.weekEnd>now).map(derive);
   // position rank by projection + color fields, over this week's whole pool (search / game filters don't move them)
   FIELD={}; const byPos={};
   pool.slice().sort((a,b)=>b.sc.total-a.sc.total).forEach(x=>{byPos[x.p.pos]=(byPos[x.p.pos]||0)+1;x.p._rank=byPos[x.p.pos];
@@ -510,7 +532,7 @@ function render(){
   const vis=new Set(visible());
   VIEW=pool.filter(x=>vis.has(x.p)).sort((a,b)=>{const va=metric(a,SORT),vb=metric(b,SORT);if(va==null&&vb==null)return b.sc.total-a.sc.total;if(va==null)return 1;if(vb==null)return -1;return DIR==='desc'?vb-va:va-vb;});
   els.count.textContent=VIEW.length;
-  if(!VIEW.length){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=ALL.length?'<div class="state"><h3>No players match</h3></div>':'<div class="state"><h3>Nothing to show yet</h3><p>Check back once this week\'s lines are posted.</p></div>';return;}
+  if(!VIEW.length){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=pool.length?'<div class="state"><h3>No players match</h3></div>':'<div class="state"><h3>Nothing to show yet</h3><p>Check back once this week\'s lines are posted.</p></div>';return;}
   els.content.hidden=true;els.grid.hidden=false;
   els.grid.innerHTML=VIEW.map(cardHTML).join('');
 }
