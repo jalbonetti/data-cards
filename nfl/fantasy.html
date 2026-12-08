@@ -193,7 +193,7 @@ const DEFAULTS = {
   pyPer:25, ptd:6, int:-2, pc:0, pinc:0, pa:0, pfd:0,
   ryPer:10, rtd:6, ra:0, rfd:0,
   rec:0.5, tePrem:0, rcyPer:10, rctd:6, tgt:0, rcfd:0,
-  fum:-2, two:2, rettd:6,
+  fum:-2, two:2, rettd:6, retYdPer:0,
   bonuses:[],
   fgMode:'bands', fg039:3, fg4049:4, fg5059:5, fg60:5, fgYd:0.1, fgMiss:-1, pat:1, patMiss:0,
   dstSack:1, dstInt:2, dstFr:2, dstTd:6, dstSf:2, dstBlk:2,
@@ -207,11 +207,11 @@ const OFF_STATS = [
   ['py','Pass yards',S=>perYd(S.pyPer)],['ptd','Pass TD',S=>S.ptd],['int','Interceptions',S=>S.int],['pa','Pass attempts',S=>S.pa],['pc','Completions',S=>S.pc],['pinc','Incompletions',S=>S.pinc],['pfd','Pass 1st downs',S=>S.pfd],
   ['ry','Rush yards',S=>perYd(S.ryPer)],['rtd','Rush TD',S=>S.rtd],['ra','Rush attempts',S=>S.ra],['rfd','Rush 1st downs',S=>S.rfd],
   ['rec','Receptions',(S,pos)=>S.rec+(pos==='TE'?S.tePrem:0)],['rcy','Rec yards',S=>perYd(S.rcyPer)],['rctd','Rec TD',S=>S.rctd],['tgt','Targets',S=>S.tgt],['rcfd','Rec 1st downs',S=>S.rcfd],
-  ['fum','Fumbles lost',S=>S.fum],['two','2-pt conversions',S=>S.two],['rettd','Return TD',S=>S.rettd],
+  ['fum','Fumbles lost',S=>S.fum],['two','2-pt conversions',S=>S.two],['rettd','Return TD',S=>S.rettd],['rety','Return yards',S=>perYd(S.retYdPer)],
 ];
 const BONUS_STATS = {py:'Pass yards', ry:'Rush yards', rcy:'Rec yards', rec:'Receptions', ptd:'Pass TD'};
 /* Game-log array layouts (footballFantasy.js GAMES JSON) */
-const GO = {py:4,ptd:5,int:6,pa:7,pc:8,pfd:9,ry:10,ra:11,rtd:12,rfd:13,rec:14,tgt:15,rcy:16,rctd:17,rcfd:18,fum:19,two:20,rettd:21};
+const GO = {py:4,ptd:5,int:6,pa:7,pc:8,pfd:9,ry:10,ra:11,rtd:12,rfd:13,rec:14,tgt:15,rcy:16,rctd:17,rcfd:18,fum:19,two:20,rettd:21,rety:22};
 const GK = {f039:4,f4049:5,f5059:6,f60:7,fgd:8,fgm:9,pat:10,patm:11};
 const GD = {pa:4,ya:5,sk:6,int:7,fr:8,td:9,sf:10,blk:11,ps:12,yo:13};
 
@@ -323,7 +323,7 @@ const GROUPS = [
   ['Passing',[['pyPer','Yards per point'],['ptd','Passing TD'],['int','Interception thrown'],['pc','Completion'],['pinc','Incompletion'],['pa','Pass attempt'],['pfd','Passing 1st down']]],
   ['Rushing',[['ryPer','Yards per point'],['rtd','Rushing TD'],['ra','Rush attempt'],['rfd','Rushing 1st down']]],
   ['Receiving',[['rec','Reception (PPR)'],['tePrem','TE premium (extra per catch)'],['rcyPer','Yards per point'],['rctd','Receiving TD'],['tgt','Target'],['rcfd','Receiving 1st down']]],
-  ['Miscellaneous',[['fum','Fumble lost'],['two','2-pt conversion'],['rettd','Kick / punt return TD (player)']]],
+  ['Miscellaneous',[['fum','Fumble lost'],['two','2-pt conversion'],['rettd','Kick / punt return TD (player)'],['retYdPer','Return yards per point (0 = off)']]],
 ];
 const numIn=(k,label)=>`<div class="srow"><label for="w_${k}">${label}</label><input id="w_${k}" data-w="${k}" type="number" step="any" inputmode="decimal" value="${S[k]}"></div>`;
 function tierRows(key,unit){
@@ -455,9 +455,9 @@ function cardHTML(x){
 /* production rows per position: [label, game-array index | fn, decimals] */
 const PROD = {
   QB:[['Pass yards',GO.py],['Pass TD',GO.ptd],['Interceptions',GO.int],['Completions',GO.pc],['Attempts',GO.pa],['Rush yards',GO.ry],['Rush TD',GO.rtd]],
-  RB:[['Rush yards',GO.ry],['Carries',GO.ra],['Rush TD',GO.rtd],['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd]],
-  WR:[['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd],['Rush yards',GO.ry]],
-  TE:[['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd]],
+  RB:[['Rush yards',GO.ry],['Carries',GO.ra],['Rush TD',GO.rtd],['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd],['Return yards',GO.rety]],
+  WR:[['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd],['Rush yards',GO.ry],['Return yards',GO.rety]],
+  TE:[['Receptions',GO.rec],['Targets',GO.tgt],['Rec yards',GO.rcy],['Rec TD',GO.rctd],['Return yards',GO.rety]],
   K:[['FG made',g=>(+g[GK.f039]||0)+(+g[GK.f4049]||0)+(+g[GK.f5059]||0)+(+g[GK.f60]||0)],['FG 40-49',GK.f4049],['FG 50+',g=>(+g[GK.f5059]||0)+(+g[GK.f60]||0)],['FG missed',GK.fgm],['PAT made',GK.pat]],
   DST:[['Points allowed',GD.pa],['Yards allowed',GD.ya],['Sacks',GD.sk],['Interceptions',GD.int],['Fumble recoveries',GD.fr],['D/ST TDs',GD.td]],
 };
@@ -517,6 +517,7 @@ function gameLine(g,pos){
   if(v(GO.pa))parts.push(`${v(GO.pc)}/${v(GO.pa)}, ${v(GO.py)} yds, ${v(GO.ptd)} TD${v(GO.int)?', '+v(GO.int)+' INT':''}`);
   if(v(GO.ra)||v(GO.ry))parts.push(`${v(GO.ra)} car ${v(GO.ry)} yds${v(GO.rtd)?' '+v(GO.rtd)+' TD':''}`);
   if(v(GO.tgt)||v(GO.rec))parts.push(`${v(GO.rec)}/${v(GO.tgt)} rec ${v(GO.rcy)} yds${v(GO.rctd)?' '+v(GO.rctd)+' TD':''}`);
+  if(v(GO.rety))parts.push(v(GO.rety)+' ret yds');
   if(v(GO.fum))parts.push(v(GO.fum)+' fum');
   return parts.join(' · ');
 }
