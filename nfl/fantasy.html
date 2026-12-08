@@ -572,7 +572,8 @@ async function cacheSet(obj){if(location.protocol==='file:'||!('caches'in self))
 function ingest(rows){
   ALL=rows.map(toPlayer).filter(p=>p.key&&p.pos);
   const now=Date.now(), seen={};
-  ALL.filter(p=>!(p.kick!=null&&p.kick<=now)).forEach(p=>{if(!seen[p.game]||(p.kick||0)<seen[p.game].kick)seen[p.game]={kick:p.kick||0,time:p.time};});
+  // same week rule as the cards: a game outside this week's window (or a leftover row) never reaches the Game menu
+  ALL.filter(p=>!(p.kick!=null&&p.kick<=now)&&p.weekEnd!=null&&p.weekEnd>now).forEach(p=>{if(!seen[p.game]||(p.kick||0)<seen[p.game].kick)seen[p.game]={kick:p.kick||0,time:p.time};});
   const games=Object.keys(seen).sort((a,b)=>seen[a].kick-seen[b].kick||a.localeCompare(b));
   if(GAME&&!seen[GAME])GAME='';
   els.gameSel.innerHTML='<option value="">All games</option>'+games.map(g=>`<option value="${esc(g)}"${g===GAME?' selected':''}>${esc(g)}${seen[g].time?' · '+esc(shortDay(seen[g].time)):''}</option>`).join('');
