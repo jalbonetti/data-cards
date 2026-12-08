@@ -450,7 +450,7 @@ buildMS(document.getElementById('msBooks'), 'books', 'books');
    Date and Book are parsed back out of the Key), gets the row count up front
    and fetches the pages in parallel. Full rows are fetched on demand, 50 at a
    time by Key, only for the ledger page being looked at. */
-var SLIM = ['Key', 'Odds', 'EV %', 'Quarter Kelly %', 'Status', 'Captured At', 'Game Time', 'Matchup', 'Line'];   // Line (2026-11-27): exact-market dedupe   // Game Time + Matchup (2026-11-09): the 'as seen' planner paces the budget to the slate
+var SLIM = ['Key', 'Odds', 'EV %', 'Quarter Kelly %', 'Status', 'Captured At', 'Game Time', 'Matchup', 'Line', 'CLV %'];   // CLV % (2026-12-08): closing line value, stamped by the grader   // Line (2026-11-27): exact-market dedupe   // Game Time + Matchup (2026-11-09): the 'as seen' planner paces the budget to the slate
 var PAGE = 1000, PARALLEL = 6;
 function enc(v){ return encodeURIComponent(v); }
 function col(c){ return enc('"' + c + '"'); }
@@ -467,7 +467,7 @@ function sbGet(params, range, prefer){
 function expandSlim(r){
   var p = String(r['Key'] || '').split('|');
   return { 'Key': r['Key'], 'Sport': (p[0] || '').split('-')[0], 'Game Date': p[1] || '', 'Book': p[2] || '', '_player': p[3] || '', 'Side': p[5] || '',
-           'Odds': r['Odds'], 'EV %': r['EV %'], 'Quarter Kelly %': r['Quarter Kelly %'], 'Status': r['Status'], 'Captured At': r['Captured At'], 'Game Time': r['Game Time'] || '', 'Matchup': r['Matchup'] || '' };
+           'Odds': r['Odds'], 'EV %': r['EV %'], 'Quarter Kelly %': r['Quarter Kelly %'], 'Status': r['Status'], 'Captured At': r['Captured At'], 'Game Time': r['Game Time'] || '', 'Matchup': r['Matchup'] || '', 'CLV %': r['CLV %'] };
 }
 function fetchRange(days, onProgress, evFloor, oddsCap){
   var from = ymdDaysAgo(days);
@@ -530,7 +530,7 @@ function recompute(){
   els.count.title = graded.length.toLocaleString() + ' bets in the window and rule, ' + (graded.length - decided).toLocaleString() + ' voided';
   if (!SIM.days.length) { els.content.hidden = false; els.content.innerHTML = '<div class="state">No graded bets for this slice yet.</div>'; els.grid.hidden = true; renderHonest(graded); return; }
   els.content.hidden = true; els.grid.hidden = false;
-  renderChart(); renderStats(); renderBreakdown(graded); renderDaily(); state.page = 0; renderBets(graded); renderHonest(graded);
+  renderChart(); renderStats(graded); renderBreakdown(graded); renderDaily(); state.page = 0; renderBets(graded); renderHonest(graded);
 }
 function evRuleText(){ return state.maxEv != null ? state.minEv + '–' + state.maxEv + '%' : '≥ ' + state.minEv + '%'; }
 function renderChart(){
@@ -556,25 +556,33 @@ function renderChart(){
   els.chart.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + grid + '<line x1="' + padL + '" y1="' + y(start).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y(start).toFixed(1) + '" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 4"/><path d="' + area + '" fill="' + col + '" fill-opacity=".12"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>' + startDot + dots + ticks + '</svg>';
   els.legend.innerHTML = '<span>' + esc(fmtDay(days[0].date)) + '</span><span>peak ' + money(SIM.totals.peak) + ' · max drawdown ' + SIM.totals.maxDrawdown.toFixed(1) + '%</span><span>' + esc(fmtDay(days[days.length - 1].date)) + '</span>';
 }
-function renderStats(){
+function clvSummary(list){   // CLV (2026-12-08): avg EV against the closing market + share that beat it, over bets with a priced close
+  var n = 0, sum = 0, beat = 0; list.forEach(function(b){ var c = E.num(b['CLV %']); if (c == null) return; n++; sum += c; if (c > 0) beat++; });
+  return { n: n, avg: n ? sum / n : null, beatPct: n ? beat / n * 100 : null };
+}
+function renderStats(graded){
+  var C = clvSummary(graded || []), ccls = C.avg == null ? '' : (C.avg >= 0 ? 'up' : 'down');
   var T = SIM.totals, cls = T.profit >= 0 ? 'up' : 'down';
   els.statsSub.textContent = T.days + (T.days === 1 ? ' betting day' : ' betting days') + ' · ' + money(SIM.days.reduce(function(a, d){ return a + (d.unspent || 0); }, 0)) + ' of budget left unspent';
   els.stats.innerHTML =
     '<div class="stat"><div class="k">Profit</div><div class="v ' + cls + '">' + signedMoney(T.profit) + '</div><div class="s">' + pct(T.growth) + ' bankroll · ends ' + money(T.endBankroll) + '</div></div>' +
     '<div class="stat"><div class="k">ROI</div><div class="v ' + cls + '">' + pct(T.roi) + '</div><div class="s">on ' + money(T.staked) + ' staked</div></div>' +
     '<div class="stat"><div class="k">Record</div><div class="v">' + T.wins + '–' + T.losses + (T.pushes ? '–' + T.pushes : '') + '</div><div class="s">' + T.bets + ' bets · ' + T.winPct.toFixed(1) + '% hit' + (T.voids ? ' · ' + T.voids + ' void' : '') + '</div></div>' +
-    '<div class="stat"><div class="k">Days</div><div class="v"><span class="up">' + T.daysUp + '</span> / <span class="down">' + T.daysDown + '</span></div><div class="s">winning / losing days</div></div>';
+    '<div class="stat"><div class="k">Days</div><div class="v"><span class="up">' + T.daysUp + '</span> / <span class="down">' + T.daysDown + '</span></div><div class="s">winning / losing days</div></div>' +
+    '<div class="stat"><div class="k">CLV</div><div class="v ' + ccls + '">' + (C.avg == null ? '–' : pct(C.avg, 2)) + '</div><div class="s">' + (C.n ? 'avg vs closing line · ' + C.n.toLocaleString() + ' bets' : 'no closing lines yet') + '</div></div>' +
+    '<div class="stat"><div class="k">Beat close</div><div class="v ' + (C.beatPct == null ? '' : (C.beatPct >= 50 ? 'up' : 'down')) + '">' + (C.beatPct == null ? '–' : C.beatPct.toFixed(1) + '%') + '</div><div class="s">of bets with a closing price</div></div>';
 }
 function renderBreakdown(graded){
   // simulated profit per (sport, book) from the placed bets; flat-unit record from all graded bets in the slice
   var placed = {}; SIM.days.forEach(function(d){ d.placed.forEach(function(p){ placed[p.key] = p; }); });
   var byKey = {}; RAW.forEach(function(b){ byKey[b['Key']] = b; });
+  var clv = function(r, b){ var c = E.num(b['CLV %']); if (c == null) return; r.clvN = (r.clvN || 0) + 1; r.clvSum = (r.clvSum || 0) + c; };   // avg CLV per row (2026-12-08)
   var rows = {};
   function row(k, sport, book){ return rows[k] || (rows[k] = { sport: sport, book: book, bets: 0, wins: 0, losses: 0, staked: 0, profit: 0, units: 0, placedN: 0 }); }
   graded.forEach(function(b){
     var s = String(b['Status']).toLowerCase(); var odds = E.num(b['Odds']);
     [['S|' + b['Sport'], b['Sport'], ''], ['B|' + b['Book'], '', b['Book']]].forEach(function(k){
-      var r = row(k[0], k[1], k[2]); r.bets++;
+      var r = row(k[0], k[1], k[2]); r.bets++; clv(r, b);
       if (s === 'win') { r.wins++; r.units += odds != null ? E.decimalOdds(odds) - 1 : 0; } else if (s === 'loss') { r.losses++; r.units -= 1; }
       var p = placed[b['Key']]; if (p) { r.placedN++; r.staked += p.stake; r.profit += p.profit; }
     });
@@ -582,13 +590,13 @@ function renderBreakdown(graded){
   var list = Object.keys(rows).map(function(k){ return rows[k]; });
   var sportsRows = list.filter(function(r){ return r.sport; }).sort(function(a, b){ return SPORT_ORDER.indexOf(a.sport) - SPORT_ORDER.indexOf(b.sport); });
   var bookRows = list.filter(function(r){ return r.book; }).sort(function(a, b){ return b.profit - a.profit; });
-  var tr = function(r){ var cls = r.profit >= 0 ? 'up' : 'down', ucls = r.units >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(r.sport || r.book || r.band) + '</td><td>' + r.placedN + ' / ' + r.bets + '</td><td>' + r.wins + '–' + r.losses + '</td><td>' + (r.staked ? money(r.staked) : '–') + '</td><td class="' + cls + '">' + (r.staked ? signedMoney(r.profit) : '–') + '</td><td class="' + cls + '">' + (r.staked ? pct(r.profit / r.staked * 100) : '–') + '</td><td class="' + ucls + '">' + (r.units >= 0 ? '+' : '') + r.units.toFixed(2) + 'u</td></tr>'; };
+  var tr = function(r){ var cls = r.profit >= 0 ? 'up' : 'down', ucls = r.units >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(r.sport || r.book || r.band) + '</td><td>' + r.placedN + ' / ' + r.bets + '</td><td>' + r.wins + '–' + r.losses + '</td><td>' + (r.staked ? money(r.staked) : '–') + '</td><td class="' + cls + '">' + (r.staked ? signedMoney(r.profit) : '–') + '</td><td class="' + cls + '">' + (r.staked ? pct(r.profit / r.staked * 100) : '–') + '</td><td class="' + ucls + '">' + (r.units >= 0 ? '+' : '') + r.units.toFixed(2) + 'u</td>' + (r.clvN ? '<td class="' + (r.clvSum >= 0 ? 'up' : 'down') + '">' + pct(r.clvSum / r.clvN, 2) + '</td>' : '<td>–</td>') + '</tr>'; };
   // EV bands: is the edge real across the board, or only (or never) in the tail? Flat units is
   // the honest column here — the simulation only ever reaches the top of the ranking.
   var bandRows = BANDS.map(function(bd){ var r = { band: bd.label, bets: 0, wins: 0, losses: 0, staked: 0, profit: 0, units: 0, placedN: 0 }; return r; });
   graded.forEach(function(b){
     var e = E.num(b['EV %']); if (e == null) return; var bi = -1; for (var i = 0; i < BANDS.length; i++) if (e >= BANDS[i].lo && e < BANDS[i].hi) { bi = i; break; } if (bi < 0) return;
-    var r = bandRows[bi], s = String(b['Status']).toLowerCase(), odds = E.num(b['Odds']); r.bets++;
+    var r = bandRows[bi], s = String(b['Status']).toLowerCase(), odds = E.num(b['Odds']); r.bets++; clv(r, b);
     if (s === 'win') { r.wins++; r.units += odds != null ? E.decimalOdds(odds) - 1 : 0; } else if (s === 'loss') { r.losses++; r.units -= 1; }
     var p = placed[b['Key']]; if (p) { r.placedN++; r.staked += p.stake; r.profit += p.profit; }
   });
@@ -598,7 +606,7 @@ function renderBreakdown(graded){
   var oddsRows = ODDS_BANDS.map(function(bd){ return { band: bd.label, bets: 0, wins: 0, losses: 0, staked: 0, profit: 0, units: 0, placedN: 0 }; });
   graded.forEach(function(b){
     var o = E.num(b['Odds']); if (o == null) return; var oi = -1; for (var i = 0; i < ODDS_BANDS.length; i++) if (o >= ODDS_BANDS[i].lo && o <= ODDS_BANDS[i].hi) { oi = i; break; } if (oi < 0) return;
-    var r = oddsRows[oi], s = String(b['Status']).toLowerCase(); r.bets++;
+    var r = oddsRows[oi], s = String(b['Status']).toLowerCase(); r.bets++; clv(r, b);
     if (s === 'win') { r.wins++; r.units += E.decimalOdds(o) - 1; } else if (s === 'loss') { r.losses++; r.units -= 1; }
     var p = placed[b['Key']]; if (p) { r.placedN++; r.staked += p.stake; r.profit += p.profit; }
   });
@@ -610,7 +618,7 @@ function renderBreakdown(graded){
   graded.forEach(function(b){
     var h = etHour(b['Captured At']); if (h == null) return; var ti = -1; for (var i = 0; i < TIME_BANDS.length; i++) if (h >= TIME_BANDS[i].lo && h < TIME_BANDS[i].hi) { ti = i; break; } if (ti < 0) return;
     var o = E.num(b['Odds']); if (o == null) return;
-    var r = timeRows[ti], s = String(b['Status']).toLowerCase(); r.bets++;
+    var r = timeRows[ti], s = String(b['Status']).toLowerCase(); r.bets++; clv(r, b);
     if (s === 'win') { r.wins++; r.units += E.decimalOdds(o) - 1; } else if (s === 'loss') { r.losses++; r.units -= 1; }
     var p = placed[b['Key']]; if (p) { r.placedN++; r.staked += p.stake; r.profit += p.profit; }
   });
@@ -621,7 +629,7 @@ function renderBreakdown(graded){
     graded.forEach(function(b){
       var lbl = labelOf(b); if (!lbl) return; var o = E.num(b['Odds']); if (o == null) return;
       var r = m[lbl] || (m[lbl] = { band: lbl, bets: 0, wins: 0, losses: 0, staked: 0, profit: 0, units: 0, placedN: 0 });
-      var s = String(b['Status']).toLowerCase(); r.bets++;
+      var s = String(b['Status']).toLowerCase(); r.bets++; clv(r, b);
       if (s === 'win') { r.wins++; r.units += E.decimalOdds(o) - 1; } else if (s === 'loss') { r.losses++; r.units -= 1; }
       var p = placed[b['Key']]; if (p) { r.placedN++; r.staked += p.stake; r.profit += p.profit; }
     });
@@ -639,9 +647,9 @@ function renderBreakdown(graded){
     plusRows = catRows(function(b){ var o = E.num(b['Odds']), e = E.num(b['EV %']); if (o == null || e == null || o < 100 || o > 200) return ''; return oddsLbl(o) + ' · ' + evLbl(e); },
       ['+100 to +125 · EV 3-5%', '+100 to +125 · EV 5-8%', '+100 to +125 · EV 8%+', '+126 to +150 · EV 3-5%', '+126 to +150 · EV 5-8%', '+126 to +150 · EV 8%+', '+151 to +200 · EV 3-5%', '+151 to +200 · EV 5-8%', '+151 to +200 · EV 8%+']);
   }
-  var gap = '<tr><td colspan="7" style="height:6px;border:none"></td></tr>';
-  var sub = function(t){ return '<tr><td colspan="7" style="text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-2);border:none;padding-top:8px">' + t + '</td></tr>'; };
-  var head = '<thead><tr><th></th><th>Placed / shown</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Flat units</th></tr></thead>';
+  var gap = '<tr><td colspan="8" style="height:6px;border:none"></td></tr>';
+  var sub = function(t){ return '<tr><td colspan="8" style="text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-2);border:none;padding-top:8px">' + t + '</td></tr>'; };
+  var head = '<thead><tr><th></th><th>Placed / shown</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Flat units</th><th>CLV</th></tr></thead>';
   els.breakdown.innerHTML = '<table>' + head + '<tbody>' + sportsRows.map(tr).join('') + gap + bookRows.map(tr).join('') + gap + sub('By EV band') + bandRows.map(tr).join('') + gap + sub('By odds band') + oddsRows.map(tr).join('') + gap + sub('By time first seen (ET)') + timeRows.map(tr).join('') + gap + sub('By side') + sideRows.map(tr).join('') + (plusRows.length ? gap + sub('Plus-money bets by EV') + plusRows.map(tr).join('') : '') + '</tbody></table>';
 }
 var TIME_BANDS = [{ label: 'Before 10 AM', lo: 0, hi: 10 }, { label: '10 AM – 1 PM', lo: 10, hi: 13 }, { label: '1 – 4 PM', lo: 13, hi: 16 }, { label: '4 – 7 PM', lo: 16, hi: 19 }, { label: 'After 7 PM', lo: 19, hi: 24 }];
@@ -665,18 +673,25 @@ function renderBets(graded){
   els.betsSub.textContent = list.length.toLocaleString() + (state.placedOnly ? ' placed' : ' shown');
   els.pageLbl.textContent = 'page ' + (state.page + 1) + ' of ' + pages; els.prev.disabled = state.page === 0; els.next.disabled = state.page >= pages - 1;
   els.prev.onclick = function(){ state.page--; renderBets(graded); }; els.next.onclick = function(){ state.page++; renderBets(graded); };
-  var headRow = '<table><thead><tr><th>Date</th><th>Sport</th><th style="text-align:left">Bet</th><th>Book</th><th>Odds</th><th>EV</th><th>Result</th><th>Stat</th><th>Stake</th><th>P/L</th></tr></thead><tbody>';
-  if (!slice.length) { els.bets.innerHTML = headRow + '<tr><td colspan="10" style="text-align:center;color:var(--muted)">No bets match.</td></tr></tbody></table>'; return; }
+  var headRow = '<table><thead><tr><th>Date</th><th>Sport</th><th style="text-align:left">Bet</th><th>Book</th><th>Odds</th><th>EV</th><th>CLV</th><th>Result</th><th>Stat</th><th>Stake</th><th>P/L</th></tr></thead><tbody>';
+  if (!slice.length) { els.bets.innerHTML = headRow + '<tr><td colspan="11" style="text-align:center;color:var(--muted)">No bets match.</td></tr></tbody></table>'; return; }
   var req = ++betsReq;
   var keys = slice.map(function(b){ return b['Key']; });
   var paint = function(){
-    els.bets.innerHTML = headRow + slice.map(function(sl){ var b = DETAIL[sl['Key']]; if (!b) return '<tr><td colspan="10" style="color:var(--muted-2)">…</td></tr>';
+    els.bets.innerHTML = headRow + slice.map(function(sl){ var b = DETAIL[sl['Key']]; if (!b) return '<tr><td colspan="11" style="color:var(--muted-2)">…</td></tr>';
       var s = String(b['Status']).toLowerCase(), p = placed[b['Key']]; var bet = esc(b['Player']) + ' ' + esc(b['Side']) + ' ' + esc(b['Line']) + ' ' + esc(b['Prop']);
-      return '<tr><td>' + esc(fmtDay(b['Game Date'])) + '</td><td>' + esc(b['Sport']) + '</td><td style="text-align:left">' + bet + '<div style="color:var(--muted-2);font-size:11px">' + esc(b['Matchup']) + '</div></td><td>' + esc(b['Book']) + '</td><td>' + fmtOdds(b['Odds']) + '</td><td>' + pct(E.num(b['EV %']) || 0) + '</td><td><span class="tag ' + s + '">' + s + (s === 'void' && b['Void Reason'] ? ' · ' + esc(b['Void Reason']) : '') + '</span></td><td>' + esc(b['Result Stat'] || '–') + '</td><td>' + (p ? money(p.stake) : '–') + '</td><td class="' + (p && p.profit < 0 ? 'down' : 'up') + '">' + (p ? signedMoney(p.profit) : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
+      return '<tr><td>' + esc(fmtDay(b['Game Date'])) + '</td><td>' + esc(b['Sport']) + '</td><td style="text-align:left">' + bet + '<div style="color:var(--muted-2);font-size:11px">' + esc(b['Matchup']) + '</div></td><td>' + esc(b['Book']) + '</td><td>' + fmtOdds(b['Odds']) + '</td><td>' + pct(E.num(b['EV %']) || 0) + '</td>' + clvCell(b) + '<td><span class="tag ' + s + '">' + s + (s === 'void' && b['Void Reason'] ? ' · ' + esc(b['Void Reason']) : '') + '</span></td><td>' + esc(b['Result Stat'] || '–') + '</td><td>' + (p ? money(p.stake) : '–') + '</td><td class="' + (p && p.profit < 0 ? 'down' : 'up') + '">' + (p ? signedMoney(p.profit) : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
   };
   if (keys.every(function(k){ return DETAIL[k]; })) { paint(); return; }
-  els.bets.innerHTML = headRow + '<tr><td colspan="10" style="text-align:center;color:var(--muted)"><div class="spinner" style="margin:6px auto"></div></td></tr></tbody></table>';
-  fetchDetails(keys).then(function(){ if (req === betsReq) paint(); }).catch(function(e){ if (req === betsReq) els.bets.innerHTML = headRow + '<tr><td colspan="10" style="text-align:center;color:var(--muted)">Bet details unavailable right now (' + esc(e.message) + ').</td></tr></tbody></table>'; });
+  els.bets.innerHTML = headRow + '<tr><td colspan="11" style="text-align:center;color:var(--muted)"><div class="spinner" style="margin:6px auto"></div></td></tr></tbody></table>';
+  fetchDetails(keys).then(function(){ if (req === betsReq) paint(); }).catch(function(e){ if (req === betsReq) els.bets.innerHTML = headRow + '<tr><td colspan="11" style="text-align:center;color:var(--muted)">Bet details unavailable right now (' + esc(e.message) + ').</td></tr></tbody></table>'; });
+}
+function clvCell(b){   // CLV % when the close was priced at the bet's line; else the points beaten (alt lines); else –
+  var c = E.num(b['CLV %']), d = E.num(b['CLV Line Diff']), src = b['CLV Source'] || '';
+  var tip = b['CLV Line'] != null ? ' title="Close ' + esc(b['CLV Line']) + (b['CLV Odds'] != null ? ' at ' + fmtOdds(b['CLV Odds']) : '') + (src ? ' · ' + esc(src) : '') + '"' : '';
+  if (c != null) return '<td class="' + (c >= 0 ? 'up' : 'down') + '"' + tip + '>' + pct(c, 1) + '</td>';
+  if (src === 'line' && d != null) return '<td class="' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '"' + tip + '>' + (d > 0 ? '+' : '') + d + ' pt</td>';
+  return '<td>–</td>';
 }
 function renderHonest(graded){
   els.honest.innerHTML = 'Past results are not a promise of future ones; bet responsibly.';
