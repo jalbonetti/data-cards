@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://hcwolbvmffkmjcxsumwn.supabase.co" crossorigin />
 <!--
-  DFS lineup optimizer (2026-12-09). One file for every sport: ?sport=nba|nhl|nfl|ncaaf (&site=DK|FD).
-  Reads <Sport>PlayerDK/FD (one row per player: Full Season | All), solves in the visitor's browser with
+  DFS lineup optimizer (2026-12-09). One file for every sport: ?sport=nba|wnba|nhl|nfl|ncaaf|mlb (&site=DK|FD).
+  Reads <Sport>PlayerDK/FD (MLB: BaseballBatter + BaseballStarter) (one row per player: Full Season | All), solves in the visitor's browser with
   HiGHS (WebAssembly, jsDelivr, loaded on the first Run inside a Web Worker). Nothing is written anywhere.
   Cash: projection blended with Floor. GPP: Ceiling minus an ownership fade, jittered per lineup, with
   stack rules. Caps: 3 cash / 20 GPP lineups per run. Roster templates: ROSTERS below.
@@ -183,6 +183,14 @@ const ROSTERS = {
     DK: { cap: 50000, minGames: 2, slots: [['QB',['QB']],['RB',['RB']],['RB',['RB']],['WR',['WR']],['WR',['WR']],['WR',['WR']],['TE',['TE']],['FLEX',['RB','WR','TE']],['DST',['DST']]] },
     FD: { cap: 60000, maxPerTeam: 4, slots: [['QB',['QB']],['RB',['RB']],['RB',['RB']],['WR',['WR']],['WR',['WR']],['WR',['WR']],['TE',['TE']],['FLEX',['RB','WR','TE']],['D',['DST']]] },
   },
+  wnba: {
+    DK: { cap: 50000, minGames: 2, slots: [['G',['G']],['G',['G']],['F',['F','C']],['F',['F','C']],['F',['F','C']],['UTIL',['G','F','C']]] },
+    FD: { cap: 40000, maxPerTeam: 4, slots: [['G',['G']],['G',['G']],['G',['G']],['F',['F','C']],['F',['F','C']],['F',['F','C']],['F',['F','C']]] },
+  },
+  mlb: {   // maxHitters: per-team cap on hitters only (pitchers don't count)
+    DK: { cap: 50000, minGames: 2, maxHitters: 5, slots: [['P',['P']],['P',['P']],['C',['C']],['1B',['1B']],['2B',['2B']],['3B',['3B']],['SS',['SS']],['OF',['OF']],['OF',['OF']],['OF',['OF']]] },
+    FD: { cap: 35000, maxHitters: 4, slots: [['P',['P']],['C/1B',['C','1B']],['2B',['2B']],['3B',['3B']],['SS',['SS']],['OF',['OF']],['OF',['OF']],['OF',['OF']],['UTIL',['C','1B','2B','3B','SS','OF']]] },
+  },
   ncaaf: {
     DK: { cap: 50000, minGames: 2, slots: [['QB',['QB']],['RB',['RB']],['RB',['RB']],['WR',['WR']],['WR',['WR']],['WR',['WR']],['FLEX',['RB','WR','TE']],['SFLX',['QB','RB','WR','TE']]] },
     FD: { cap: 60000, maxPerTeam: 4, slots: [['QB',['QB']],['RB',['RB']],['RB',['RB']],['WR',['WR']],['WR',['WR']],['WR',['WR']],['SFLX',['QB','RB','WR','TE']]] },
@@ -190,6 +198,8 @@ const ROSTERS = {
 };
 const SPORTS = {
   nba:   { name: 'NBA',   table: 'BasketPlayer', conf: 'Starters only', stacks: 'nba' },
+  wnba:  { name: 'WNBA',  table: 'WBasketPlayer', conf: 'Confirmed lineups only', stacks: 'nba' },
+  mlb:   { name: 'MLB',   tables: [['BaseballBatter', 'Batter'], ['BaseballStarter', 'Starter']], conf: 'Confirmed lineups only', stacks: 'mlb' },
   nhl:   { name: 'NHL',   table: 'HockeyPlayer', conf: 'Confirmed goalies only', stacks: 'nhl' },
   nfl:   { name: 'NFL',   table: 'FootballPlayer', conf: null, stacks: 'football' },
   ncaaf: { name: 'NCAAF', table: 'CFBallPlayer', conf: null, stacks: 'football' },
@@ -199,6 +209,7 @@ const STACKS = {
   football: [['qbStack', 'QB + pass catchers', [0,1,2,3], 0, 2], ['bringBack', 'Bring-back', [0,1,2], 0, 1], ['noDstVsOff', 'No offense vs own DST', 'chk', 1, 1]],
   nhl: [['teamStack', 'Main team stack', [0,2,3,4], 0, 3], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noSkVsG', 'No skaters vs own goalie', 'chk', 1, 1]],
   nba: [['gameStack', 'Game stack', [0,2,3,4], 0, 0]],
+  mlb: [['teamStack', 'Main team stack', [0,3,4,5], 0, 4], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noHitVsP', 'No hitters vs own pitcher', 'chk', 1, 1]],
 };
 
 /* ---------------- state ---------------- */
@@ -228,9 +239,21 @@ let POOL = [], SLATE = '', LINEUPS = [], running = false, cooldownUntil = 0, sor
 /* ---------------- data ---------------- */
 const num = (v) => { if (v == null || v === '') return null; const x = parseFloat(String(v).replace(/[%,$]/g, '')); return isNaN(x) ? null : x; };
 function parseSlateRost(str) { const m = {}; if (!str) return m; String(str).split('/').forEach((part) => { const i = part.lastIndexOf(':'); if (i < 0) return; const n = part.slice(0, i).trim(); if (n) m[n] = num(part.slice(i + 1)); }); return m; }
+/** MLB: hitters and starters live in two tables with their own column names; everything else is one
+ *  <Sport>PlayerDK/FD table. Both are mapped onto the same player record. */
+const baseName = (s) => String(s || '').replace(/\s*\([^)]*\)/g, '').trim();
+const MLB_TEAM_RE = /\s+(?:vs|@)\s+/;
 async function fetchTable(site) {
-  const t = SP.table + site, p = site;
-  const base = ['Player Name', 'Team', 'Opponent', p + ' Position', p + ' Price', 'Matchup', 'Matchup Total', 'Matchup Spread', 'Lineup Status', 'Injury', p + ' Rostership', p + ' Slate Rost', p + ' Projection', 'Game Time'];
+  if (!SP.tables) return fetchOne(SP.table + site, site, null);
+  const parts = await Promise.all(SP.tables.map(([t, kind]) => fetchOne(t + site, site, kind)));
+  return { rows: parts.flatMap((x) => x.rows), approx: parts.some((x) => x.approx) };
+}
+async function fetchOne(t, site, kind) {
+  const p = site;
+  const C = kind ? { name: kind + ' Name', team: kind + ' Team', pos: kind + ' ' + p + ' Position', price: kind + ' ' + p + ' Price', lu: kind === 'Starter' ? 'Opposing Lineup Status' : 'Lineup Status' }
+    : { name: 'Player Name', team: 'Team', pos: p + ' Position', price: p + ' Price', lu: 'Lineup Status' };
+  const base = [C.name, C.team, C.pos, C.price, 'Matchup', 'Matchup Total', C.lu, p + ' Rostership', p + ' Slate Rost', p + ' Projection',
+    ...(kind ? (kind === 'Batter' ? ['Starter'] : []) : ['Opponent', 'Matchup Spread', 'Injury', 'Game Time'])];
   const filt = `&Split=eq.All&${encodeURIComponent('"Time Period"')}=eq.${encodeURIComponent('Full Season')}`;
   const get = async (cols) => {
     const sel = cols.map((c) => encodeURIComponent(c.includes(' ') ? `"${c}"` : c)).join(',');
@@ -248,24 +271,34 @@ async function fetchTable(site) {
   catch (e) { if (e.status !== 400) throw e; rows = await get(base); approx = true; }
   const seen = new Set(), players = [];
   for (const r of rows) {
-    const name = r['Player Name'], team = r['Team']; const key = name + '|' + team;
-    if (!name || seen.has(key)) continue; seen.add(key);
-    const proj = num(r[p + ' Projection']), sal = num(r[p + ' Price']);
+    const rawName = r[C.name], team = r[C.team]; if (!rawName) continue;
+    const name = kind ? baseName(rawName) : rawName;
+    const key = (kind === 'Starter' ? 'P:' : '') + name + '|' + team;
+    if (seen.has(key)) continue; seen.add(key);
+    const proj = num(r[p + ' Projection']), sal = num(r[C.price]);
     if (proj == null || sal == null || sal <= 0) continue;
     let floor = approx ? null : num(r[p + ' Floor']), ceil = approx ? null : num(r[p + ' Ceiling']);
     if (floor == null) floor = Math.round(proj * APPROX_RANGE.floor * 100) / 100;
     if (ceil == null) ceil = Math.round(proj * APPROX_RANGE.ceil * 100) / 100;
-    const pos = String(r[p + ' Position'] || '').toUpperCase().split(/[\/,\s]+/).map((x) => (x === 'D/ST' || x === 'DEF' ? 'DST' : x)).filter(Boolean);
-    if (SPORT === 'nfl' && pos.includes('D') ) { const i = pos.indexOf('D'); pos[i] = 'DST'; }
-    players.push({ key, name, team, opp: r['Opponent'] || '', pos, sal, proj, floor, ceil,
-      matchup: r['Matchup'] || '', total: num(r['Matchup Total']), lu: r['Lineup Status'] || '', inj: r['Injury'] || '',
+    let pos = String(r[C.pos] || '').toUpperCase().split(/[\/,\s]+/).map((x) => (x === 'D/ST' || x === 'DEF' ? 'DST' : x)).filter(Boolean);
+    if (SPORT === 'nfl' && pos.includes('D')) { const i = pos.indexOf('D'); pos[i] = 'DST'; }
+    if (kind === 'Starter') pos = ['P'];
+    else if (kind === 'Batter') pos = pos.filter((x) => !['P', 'SP', 'RP'].includes(x));
+    let opp = r['Opponent'] || '', game = '';
+    if (kind) {   // MLB: "Team vs Opp" / "Team @ Opp" in full names
+      const sides = String(r['Matchup'] || '').split(MLB_TEAM_RE); opp = sides[1] || ''; game = sides.slice().sort().join('|');
+    }
+    players.push({ key, name, team, opp, pos, sal, proj, floor, ceil, kind: kind === 'Starter' ? 'P' : (kind ? 'H' : ''),
+      vsP: kind === 'Batter' ? baseName(r['Starter']) : '', game,
+      matchup: r['Matchup'] || '', total: num(r['Matchup Total']), lu: r[C.lu] || '',
+      inj: r['Injury'] || (/\(DTD\)/i.test(rawName) ? 'DTD' : ''),
       own: num(r[p + ' Rostership']), slates: parseSlateRost(r[p + ' Slate Rost']), gameTime: r['Game Time'] || '' });
   }
   return { rows: players, approx };
 }
 
 /* ---------------- pool ---------------- */
-const gameKey = (p) => [p.team, p.opp].sort().join('@');
+const gameKey = (p) => p.game || [p.team, p.opp].sort().join('@');
 function slatesFor(rows) {
   const c = {}; rows.forEach((p) => Object.keys(p.slates).forEach((s) => { c[s] = (c[s] || 0) + 1; }));
   return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)).map((s) => [s, c[s]]);
@@ -297,7 +330,7 @@ function renderControls() {
   if (S.mode === 'cash') setR(els.floorW, els.floorWV, m.floorW, (v) => v + '%');
   else { setR(els.ceilW, els.ceilWV, m.ceilW, (v) => v + '%'); setR(els.ownK, els.ownKV, m.ownK, (v) => (v / 10).toFixed(1)); setR(els.rand, els.randV, m.rand, (v) => v + '%'); }
   els.minUnique.value = m.minUnique; if (S.mode === 'gpp') { els.maxExp.value = m.maxExp; els.ownCap.value = m.ownCap; }
-  els.minSal.value = m.minSal; els.maxTeam.value = m.maxTeam || ''; els.maxTeam.placeholder = String(ROSTERS[SPORT][S.site].maxPerTeam || 'site rule');
+  els.minSal.value = m.minSal; els.maxTeam.value = m.maxTeam || ''; els.maxTeam.placeholder = String(ROSTERS[SPORT][S.site].maxPerTeam || ROSTERS[SPORT][S.site].maxHitters || 'site rule');
   els.skipInj.checked = !!m.skipInj; els.confOnly.checked = !!m.confOnly;
   document.querySelector('.sp-conf').classList.toggle('hidden', !SP.conf); els.confLabel.textContent = SP.conf || '';
   els.stackGrid.innerHTML = STACKS[SP.stacks].map(([k, lab, opts]) => opts === 'chk'
@@ -372,13 +405,23 @@ function buildLP(players, R, opts) {
   if (opts.minSal) add(sum(players, (p) => p.sal), ` >= ${opts.minSal}`);
   if (opts.ownCap) add(sum(players, (p) => Math.max(0, +(p.slOwn || 0)).toFixed(2)), ` <= ${opts.ownCap}`);
   const byTeam = groupBy(players, (p) => p.team), byGame = groupBy(players, gameKey);
-  const maxT = opts.maxTeam || R.maxPerTeam;
+  const maxT = SP.stacks === 'mlb' ? null : (opts.maxTeam || R.maxPerTeam);
   if (maxT) for (const ps of byTeam.values()) add(sum(ps), ` <= ${maxT}`);
   let aux = 0; const ints = [];
   const atLeastGroups = (groups, k) => { const gv = []; for (const ps of groups.values()) { const g = `g${aux++}`; ints.push(g); gv.push(g); cons.push(`${g} - ${sum(ps).join(' - ')} <= 0`); } add(gv, ` >= ${k}`); };
   if (R.minGames && byGame.size >= R.minGames) atLeastGroups(byGame, R.minGames);
   if (R.minTeams && byTeam.size >= R.minTeams) atLeastGroups(byTeam, R.minTeams);
   const st = opts.stacks || {}, N = R.slots.length;
+  /** At least one team with k1+ of `pool`, and (k2 > 0) a second team with k2+: a ≤ b per team, Σa ≥ 1, Σb ≥ 2. */
+  function teamStacks(pool, k1, k2) {
+    if (!(k1 > 0)) return;
+    const av = [], bv = [];
+    for (const ps of groupBy(pool, (p) => p.team).values()) {
+      const a = `s${aux++}`; ints.push(a); av.push(a); cons.push([...sum(ps), `-${k1} ${a}`].join(' + ').replace(/\+ -/g, '- ') + ' >= 0');
+      if (k2 > 0) { const b = `s${aux++}`; ints.push(b); bv.push(b); cons.push([...sum(ps), `-${k2} ${b}`].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); cons.push(`${a} - ${b} <= 0`); }
+    }
+    add(av, ' >= 1'); if (k2 > 0) add(bv, ' >= 2');
+  }
   if (SP.stacks === 'football') {
     const qbs = players.filter((p) => p.pos.includes('QB'));
     for (const q of qbs) {
@@ -396,15 +439,16 @@ function buildLP(players, R, opts) {
       const off = sk.filter((p) => p.team === g.opp); if (!off.length) continue;
       add([...sum(off), ...Y.get(g).map((v) => `${N} ${v}`)], ` <= ${N}`);
     }
-    const k1 = +st.teamStack || 0, k2 = +st.team2Stack || 0;
-    if (k1 > 0) {
-      const teams = groupBy(sk, (p) => p.team), av = [], bv = [];
-      for (const ps of teams.values()) {
-        const a = `s${aux++}`; ints.push(a); av.push(a); cons.push([...sum(ps), `-${k1} ${a}`].join(' + ').replace(/\+ -/g, '- ') + ' >= 0');
-        if (k2 > 0) { const b = `s${aux++}`; ints.push(b); bv.push(b); cons.push([...sum(ps), `-${k2} ${b}`].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); cons.push(`${a} - ${b} <= 0`); }
-      }
-      add(av, ' >= 1'); if (k2 > 0) add(bv, ' >= 2');
+    teamStacks(sk, +st.teamStack || 0, +st.team2Stack || 0);
+  } else if (SP.stacks === 'mlb') {
+    const hit = players.filter((p) => p.kind === 'H');
+    const capH = opts.maxTeam || R.maxHitters;
+    if (capH) for (const ps of groupBy(hit, (p) => p.team).values()) if (ps.length > capH) add(sum(ps), ` <= ${capH}`);
+    if (st.noHitVsP) for (const g of players.filter((p) => p.kind === 'P')) {
+      const vs = hit.filter((h) => h.vsP && h.vsP === g.name); if (!vs.length) continue;
+      add([...sum(vs), ...Y.get(g).map((v) => `${N} ${v}`)], ` <= ${N}`);
     }
+    teamStacks(hit, +st.teamStack || 0, +st.team2Stack || 0);
   } else if (SP.stacks === 'nba' && +st.gameStack > 0) {
     const gv = []; for (const ps of byGame.values()) { const g = `s${aux++}`; ints.push(g); gv.push(g); cons.push([...sum(ps), `-${+st.gameStack} ${g}`].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); }
     add(gv, ' >= 1');
@@ -452,6 +496,8 @@ async function run() {
   let base = POOL.filter((p) => !isExcl(p) && (isLocked(p) || (
     !(m.skipInj && /^(Q|GTD|D|DTD|DOUBTFUL|QUESTIONABLE)$/i.test(String(p.inj).trim())) &&
     !(m.confOnly && SPORT === 'nba' && !/starter/i.test(p.lu)) &&
+    !(m.confOnly && SPORT === 'wnba' && !/confirmed/i.test(p.lu)) &&
+    !(m.confOnly && SPORT === 'mlb' && p.kind === 'H' && !/confirmed/i.test(p.lu)) &&
     !(m.confOnly && SPORT === 'nhl' && p.pos.includes('G') && !/confirmed/i.test(p.lu)))));
   if (SPORT === 'nhl') base = base.filter((p) => !p.pos.includes('G') || isLocked(p) || !/backup/i.test(p.lu));
   const locks = base.filter(isLocked);
