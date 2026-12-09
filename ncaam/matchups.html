@@ -45,7 +45,6 @@
   .at { font-size: 11px; color: var(--muted-2); font-weight: 700; padding-left: 2px; }
   .tip { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
   .tip b { color: var(--ink); font-weight: 700; }
-  .tip .live { margin-left: auto; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border: 1px solid currentColor; border-radius: 999px; padding: 1px 7px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .tile { background: var(--inset); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; }
   .tile .k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2); }
@@ -143,7 +142,7 @@ function card(g){
   const spreadS = g.favLine == null ? '' : `${esc(g.favTeam === g.home ? g.away : g.home)} ${(-g.favLine) > 0 ? '+' : ''}${(-g.favLine).toFixed(1)}`;
   return `<div class="card">
     <div class="teams">${teamRow(g.away, 'Away')}<div class="at">@</div>${teamRow(g.home, 'Home')}</div>
-    <div class="tip">Tip-off <b>${esc(fmtStamp(g.stamp) || '–')}</b>${g.started ? '<span class="live">Tipped off</span>' : ''}</div>
+    <div class="tip">Tip-off <b>${esc(fmtStamp(g.stamp) || '–')}</b></div>
     <div class="tiles">
       <div class="tile"><div class="k">Spread</div><div class="v">${spreadV}</div><div class="s">${spreadS}</div></div>
       <div class="tile"><div class="k">Total</div><div class="v">${g.total == null ? '–' : 'O/U ' + g.total}</div><div class="s">consensus median</div></div>
@@ -153,13 +152,7 @@ function card(g){
 let RAW = [], VIEW = [];
 function apply(){
   const q = els.search.value.trim().toLowerCase();
-  const now = Date.now();
-  /* Drop games at tip while others are still upcoming; once the whole slate has tipped,
-     keep showing it (the table holds the last slate until the next one posts). */
-  for (const g of RAW) g.started = g.ms != null && g.ms <= now;
-  const upcoming = RAW.filter(g => !g.started);
-  const pool = upcoming.length ? upcoming : RAW;
-  VIEW = pool.filter(g => !q || g._q.includes(q));
+  VIEW = RAW.filter(g => !q || g._q.includes(q));   // show every row in the table, like the other sports' matchups cards
   const s = els.sort.value;
   VIEW.sort((a, b) => s === 'name' ? a.matchup.localeCompare(b.matchup)
     : s === 'spread' ? ((a.favLine == null) - (b.favLine == null)) || (a.favLine - b.favLine)
@@ -177,7 +170,6 @@ els.search.addEventListener('input', apply); els.sort.addEventListener('change',
   try { const rows = await fetchAll(); cacheSet(rows); RAW = rows.map(parseRow); apply(); }
   catch (e) { if (!RAW.length) { els.content.innerHTML = '<h3>Couldn\'t load</h3><p>' + esc(e.message) + '</p>'; } }
   finally { els.pill.hidden = true; }
-  setInterval(apply, 60 * 1000);   // drop games at tip without a reload
 })();
 </script>
 </body>
