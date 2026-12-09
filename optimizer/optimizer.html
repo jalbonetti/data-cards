@@ -49,12 +49,15 @@
   .sec-h:first-child{margin-top:0;}
   .only-cash,.only-gpp{display:none;}
   .m-cash .only-cash{display:flex;} .m-gpp .only-gpp{display:flex;}
-  .msg{margin-top:10px;font-size:12.5px;color:var(--muted);}
-  .msg.err{color:var(--bad);}
-  .msg.warn{color:var(--warn);}
-  .tabs2{display:flex;gap:6px;margin-top:12px;}
-  .tabs2 button{border:1px solid var(--line);background:var(--surface);color:var(--muted);font-family:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:9px;cursor:pointer;}
-  .tabs2 button.on{background:var(--accent-soft);color:var(--brand);border-color:var(--brand-dark);}
+  .msg{margin-top:10px;font-size:12.5px;font-weight:600;color:#6A6377;}   /* sits on the cream page, not a dark panel */
+  .msg.err{color:#B4232A;}
+  .msg.warn{color:#8A5A00;}
+  /* Pool / Lineups tabs: same look as the Webflow tab bar (dark housing; active = solid teal, dark ink) so they read on the cream page */
+  .tabs2{display:inline-flex;gap:6px;margin-top:12px;padding:6px;background:#1E1830;border:1px solid rgba(143,134,166,.35);border-radius:12px;}
+  .tabs2 button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#B9AED6;font-family:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:9px;cursor:pointer;white-space:nowrap;}
+  .tabs2 button:hover{color:#F2EFF8;background:rgba(255,255,255,.10);}
+  .tabs2 button.on{background:#6FD5DC;border-color:#57C6CE;color:#0F2A2D;}
+  .tabs2 button:focus-visible{outline:2px solid #6FD5DC;outline-offset:2px;}
   .pool-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;}
   .pool-tools input,.pool-tools select{background:var(--surface);border:1px solid var(--line);border-radius:8px;font-family:var(--font);font-size:13px;color:var(--ink);padding:6px 8px;height:34px;}
   .pool-tools .sm{font-size:11.5px;color:var(--muted);margin-left:auto;}
