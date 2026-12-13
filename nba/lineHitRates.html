@@ -167,8 +167,10 @@
   /* closing-line hit rates */
   .wrap [hidden]{display:none !important;}
   table.mini.clr-detail,table.mini.clr-detail.log{min-width:0;}
-  table.mini.clr-detail th,table.mini.clr-detail td{padding:5px 5px;}
+  table.mini.clr-detail th,table.mini.clr-detail td{padding:5px 3px;font-size:11px;}
+  table.mini.clr-detail td.rl{padding-right:6px;}
   @media (min-width:680px){.bar .tg{order:4;}}
+  .bet-line .sub-note{font-weight:600;color:var(--muted);font-size:12.5px;}
 </style>
 </head>
 <body>
@@ -186,9 +188,8 @@
           <select id="sortSel">
             <option value="hit:Season|All">Season · all games</option>
             <option value="hit:Season|loc">Season · game location</option>
-            <option value="hit:L10|All">Last 10 · all games</option>
-            <option value="hit:L10|loc">Last 10 · game location</option>
-            <option value="hit:L5|All">Last 5 · all games</option>
+            <option value="hit:L30|All">Last 30 Days · all games</option>
+            <option value="hit:L30|loc">Last 30 Days · game location</option>
             <option value="vsavg">Today's line vs season avg</option>
           </select>
           <button class="dir-btn" id="sortDir" title="Toggle direction">▼</button>
@@ -247,7 +248,7 @@ const els = {content:document.getElementById('content'),grid:document.getElement
 const num = v=>{if(v==null||v==='')return null;const n=parseFloat(v);return isNaN(n)?null:n;};
 const fmtOdds = n=>n==null?'–':(n>0?'+'+n:''+n);
 const fmtPct = n=>n==null?'–':n.toFixed(1)+'%';
-const fmtLine = n=>n==null?'–':(Number.isInteger(n)?String(n):String(+n.toFixed(2)));
+const fmtLine = n=>n==null?'–':Number(n).toFixed(1);   // always one decimal: 6.0, 6.5
 const fmtSigned = (n,d=1)=>n==null?'–':(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(d);
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Same normalization as the cloud builder (evTrack.normName_), so today's lines join to the hit-rate rows.
@@ -305,10 +306,6 @@ async function fetchHitRates(nameKeys){
   const parts=await Promise.all(chunks.map(c=>getAll(`${T_HIT}?select=${q(HIT_COLS)}&${q('"Sport"')}=eq.${SPORT}&${q('"Name Key"')}=in.(${q(c.map(n=>'"'+n.replace(/"/g,'')+'"').join(','))})`)));
   return parts.flat();
 }
-async function fetchLog(key){
-  const r=await getAll(`${T_HIT}?select=${q('"Log"')}&${q('"Key"')}=eq.${q(key)}`);
-  return r.length&&Array.isArray(r[0].Log)?r[0].Log:[];
-}
 
 /* ---------- Grouping ---------- */
 function buildGroups(slate,hits){
@@ -329,7 +326,7 @@ function buildGroups(slate,hits){
     map.set(key,{key,player,kind,prop:r.Prop,date:String(r['Game Date']).slice(0,10),gameTime:r['Game Time'],matchup:r.Matchup,
       _matchupAb:`${abbrTeam(away)} @ ${abbrTeam(home)}`,team:abbrTeam(team),opp:abbrTeam(opp),location,
       line:num(r['Close Line']),over:num(r['Close Over']),under:num(r['Close Under']),
-      splits:(h&&h.Splits)||{},games:h?h.Games:0,avgLine:h?num(h['Avg Line']):null,hasHist:!!h,_q:player.toLowerCase()});
+      splits:(h&&h.Splits)||{},games:h?h.Games:0,avgLine:h&&h.Splits&&h.Splits['Season|All']?num(h.Splits['Season|All'].line):(h?num(h['Avg Line']):null),hasHist:!!h,_q:player.toLowerCase()});
   }
   const arr=[...map.values()];
   GMAP.clear();for(const g of arr)GMAP.set(g.key,g);
@@ -445,7 +442,7 @@ function hitCell(g,mode,label){
   const p=hitPct(s);
   if(p==null)return `<div class="cell empty${active}"><div class="cl">${esc(label)}</div><div class="cv">–</div><div class="cg">&nbsp;</div></div>`;
   const c=clrColors(p);
-  return `<button type="button" class="cell${active}" data-sortkey="${mode}" style="--cbg:${c.bg};--cfg:${c.fg}"><div class="cl">${esc(label)}</div><div class="cv">${fmtPct(p)}</div><div class="cg">${hits(s)}/${s.n}${s.p?` · ${s.p}P`:''}</div></button>`;
+  return `<button type="button" class="cell${active}" data-sortkey="${mode}" style="--cbg:${c.bg};--cfg:${c.fg}"><div class="cl">${esc(label)}</div><div class="cv">${fmtPct(p)}</div><div class="cg">${hits(s)}/${s.n}</div></button>`;
 }
 function cardHTML(g){
   const loc=g.location||'Loc';
@@ -461,12 +458,12 @@ function cardHTML(g){
       <div class="c-main"><div class="c-name">${esc(g.player)}</div>
         <div class="c-sub">${g.team?`<span class="tag">${esc(g.team)}</span>`:''}${kindTag} <span>${esc(g._matchupAb)}${g.gameTime?' · '+esc(fmtStamp(g.gameTime)):''}</span></div></div>
     </div>
-    <div class="bet-line">${esc(abbrProp(g.prop))} <span class="side">${side==='over'?'Over':'Under'}</span> ${fmtLine(g.line)}</div>
+    <div class="bet-line">${esc(g.prop)} <span class="sub-note">· ${side==='over'?'Over':'Under'} closing line</span></div>
     <div class="cgrid">
       ${hitCell(g,'hit:Season|All','Season · All')}
       ${hitCell(g,'hit:Season|loc','Season · '+loc)}
-      ${hitCell(g,'hit:L10|All','L10 · All')}
-      ${hitCell(g,'hit:L10|loc','L10 · '+loc)}
+      ${hitCell(g,'hit:L30|All','L30 Days · All')}
+      ${hitCell(g,'hit:L30|loc','L30 Days · '+loc)}
     </div>
     <div class="odds">
       <div class="o"><div class="k">Today</div><div class="v">${fmtLine(g.line)}</div><div class="b">${fmtOdds(price)}</div></div>
@@ -479,41 +476,21 @@ function cardHTML(g){
   </div>`;
 }
 
-/* ---------- Detail (lazy; the game log is fetched on first open) ---------- */
-function detailHTML(g,log){
+/* ---------- Detail ---------- */
+function detailHTML(g){
   const loc=g.location||'Loc';
   const rowFor=(label,win,sp)=>{
     const s=split(g,win,sp);
-    if(!s)return `<tr><td class="rl">${esc(label)}</td><td colspan="6" style="color:var(--muted-2)">no games</td></tr>`;
-    return `<tr><td class="rl">${esc(label)}</td><td>${fmtPct(hitPct(s))}</td><td class="nw">${hits(s)}/${s.n}${s.p?` <span style="color:var(--muted-2)">(${s.p}P)</span>`:''}</td><td>${fmtLine(s.line)}</td><td>${fmtLine(s.stat)}</td><td>${fmtSigned(s.margin,1)}</td><td>${fmtPct(mktPct(s))}</td></tr>`;
+    if(!s)return `<tr><td class="rl">${esc(label)}</td><td colspan="7" style="color:var(--muted-2)">no games</td></tr>`;
+    return `<tr><td class="rl">${esc(label)}</td><td>${fmtPct(hitPct(s))}</td><td class="nw">${hits(s)}/${s.n}</td><td>${s.p}</td><td>${fmtLine(s.line)}</td><td>${fmtLine(s.stat)}</td><td>${fmtSigned(s.margin,1)}</td><td>${fmtPct(mktPct(s))}</td></tr>`;
   };
-  const head=`<tr><th></th><th>Hit%</th><th>Hits</th><th>Line</th><th>Avg</th><th>+/−</th><th>Implied</th></tr>`;
-  const resPill=(r,ln,st)=>{const w=r==='p'?'Push':(r==='o'?'Over':'Under');const good=r!=='p'&&((r==='o')===(side==='over'));const c=r==='p'?'var(--muted)':good?'var(--good)':'#fca5a5';return `<span style="color:${c};font-weight:700">${w}</span>`;};
-  let logHTML;
-  if(log===null) logHTML=`<div class="note-sm">Loading games…</div>`;
-  else if(!log.length) logHTML=`<div class="note-sm">No graded games yet.</div>`;
-  else logHTML=`<div class="mini-scroll"><table class="mini clr-detail log"><thead><tr><th>Date</th><th>Opp</th><th>Line</th><th>Stat</th><th>Result</th><th>Implied</th></tr></thead><tbody>${
-    log.map(x=>{const [d,opp,ha,ln,st,r,ex]=x;const imp=ex==null?null:(side==='over'?ex:100-ex);
-      return `<tr><td class="rl">${fmtDay(d)}</td><td>${opp?(ha==='H'?'vs ':'@ ')+esc(abbrTeam(opp)):'–'}</td><td>${fmtLine(ln)}</td><td>${fmtLine(st)}</td><td>${resPill(r,ln,st)}</td><td>${fmtPct(imp)}</td></tr>`;}).join('')
-  }</tbody></table></div>`;
-  return `<div class="panel"><div class="panel-h">${esc(side==='over'?'Over':'Under')} vs each game's closing line${g.opp?' · vs '+esc(g.opp):''}</div>
-    <div class="mini-scroll"><table class="mini clr-detail"><thead>${head}</thead><tbody>
+  return `<div class="panel"><div class="panel-h">${side==='over'?'Over':'Under'} each game's closing line</div>
+    <div class="mini-scroll"><table class="mini clr-detail"><thead><tr><th></th><th>Hit%</th><th>Hits</th><th>Push</th><th>Line</th><th>Avg</th><th>+/−</th><th>Implied</th></tr></thead><tbody>
       ${rowFor('Season · All','Season','All')}
       ${rowFor('Season · '+loc,'Season','loc')}
-      ${rowFor('L10 · All','L10','All')}
-      ${rowFor('L10 · '+loc,'L10','loc')}
-      ${rowFor('L5 · All','L5','All')}
-    </tbody></table></div></div>
-    <div class="panel"><div class="panel-h">Game log</div>${logHTML}</div>`;
-}
-const LOGS = new Map();
-async function openDetail(card,g){
-  const d=card.querySelector('.detail');
-  if(!g.hasHist){d.innerHTML=detailHTML(g,[]);return;}
-  if(LOGS.has(g.key)){d.innerHTML=detailHTML(g,LOGS.get(g.key));return;}
-  d.innerHTML=detailHTML(g,null);
-  try{const log=await fetchLog(g.key);LOGS.set(g.key,log);}catch(e){LOGS.set(g.key,[]);}
-  if(card.isConnected)d.innerHTML=detailHTML(g,LOGS.get(g.key));
+      ${rowFor('L30 · All','L30','All')}
+      ${rowFor('L30 · '+loc,'L30','loc')}
+    </tbody></table></div></div>`;
 }
 
 function renderMore(){if(rendered>=VIEW.length)return;const slice=VIEW.slice(rendered,rendered+BATCH);els.grid.insertAdjacentHTML('beforeend',slice.map(cardHTML).join(''));rendered+=slice.length;}
@@ -528,7 +505,7 @@ els.grid.addEventListener('click',e=>{
   const card=e.target.closest('.card');if(!card)return;
   if(!e.target.closest('.exp-btn')&&!e.target.closest('.c-head'))return;
   const opening=!card.classList.contains('open');
-  if(opening){const g=GMAP.get(card.dataset.key);if(g)openDetail(card,g);}
+  if(opening){const d=card.querySelector('.detail');const g=GMAP.get(card.dataset.key);if(g)d.innerHTML=detailHTML(g);}
   card.classList.toggle('open');
 });
 document.querySelectorAll('.tg [data-side]').forEach(b=>b.addEventListener('click',()=>{
