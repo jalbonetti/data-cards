@@ -335,8 +335,10 @@ function buildGroups(slate,hits){
 
 /* split getters: s = { n, o, u, p, line, stat, margin, exp } */
 function split(g,win,sp){if(sp==='loc'){if(!g.location)return null;return g.splits[`${win}|${g.location}`]||null;}return g.splits[`${win}|${sp}`]||null;}
-const hits = s=>s?(side==='over'?s.o:s.u):null;
-const hitPct = s=>s&&s.n?100*hits(s)/s.n:null;
+// No pushes on player props: a stat that reaches a whole-number line is an Over (rows built before 12/13 may still carry p).
+const games = s=>s?s.o+s.u+(s.p||0):0;
+const hits = s=>s?(side==='over'?s.o+(s.p||0):s.u):null;
+const hitPct = s=>s&&games(s)?100*hits(s)/games(s):null;
 const mktPct = s=>s&&s.exp!=null?(side==='over'?s.exp:100-s.exp):null;
 function sortSplit(g,mode){const [win,sp]=mode.slice(4).split('|');return split(g,win,sp);}
 const vsAvg = g=>(g.line!=null&&g.avgLine!=null)?g.line-g.avgLine:null;
@@ -407,7 +409,7 @@ function applySort(){
       if(pa==null&&pb==null) return byName(a,b);
       if(pa==null) return 1; if(pb==null) return -1;
       if(pa!==pb) return (pa-pb)*dir;                                 // 1) hit %
-      if(sa.n!==sb.n) return sb.n-sa.n;                                // 2) tie -> bigger sample first
+      if(games(sa)!==games(sb)) return games(sb)-games(sa);                                // 2) tie -> bigger sample first
       return byName(a,b);
     });
   }
@@ -442,7 +444,7 @@ function hitCell(g,mode,label){
   const p=hitPct(s);
   if(p==null)return `<div class="cell empty${active}"><div class="cl">${esc(label)}</div><div class="cv">–</div><div class="cg">&nbsp;</div></div>`;
   const c=clrColors(p);
-  return `<button type="button" class="cell${active}" data-sortkey="${mode}" style="--cbg:${c.bg};--cfg:${c.fg}"><div class="cl">${esc(label)}</div><div class="cv">${fmtPct(p)}</div><div class="cg">${hits(s)}/${s.n}</div></button>`;
+  return `<button type="button" class="cell${active}" data-sortkey="${mode}" style="--cbg:${c.bg};--cfg:${c.fg}"><div class="cl">${esc(label)}</div><div class="cv">${fmtPct(p)}</div><div class="cg">${hits(s)}/${games(s)}</div></button>`;
 }
 function cardHTML(g){
   const loc=g.location||'Loc';
@@ -470,7 +472,7 @@ function cardHTML(g){
       <div class="o"><div class="k">Avg Close Line</div><div class="v">${season?fmtLine(season.line):'–'}</div><div class="b">${d==null?'&nbsp;':(d===0?'same as today':(d<0?'today '+fmtSigned(d,1)+' lower':'today '+fmtSigned(d,1)+' higher'))}</div></div>
       <div class="o"><div class="k">Avg vs Line</div><div class="v">${season?fmtSigned(season.margin,1):'–'}</div><div class="b">${season?'avg '+fmtLine(season.stat):'&nbsp;'}</div></div>
     </div>
-    <div class="expand-row"><div class="matchup-mini">${g.games?`${g.games} game${g.games===1?'':'s'} tracked`:'No closing lines tracked yet'}</div>
+    <div class="expand-row"><div class="matchup-mini"></div>
       <button class="exp-btn" type="button">Detail <span class="car">▾</span></button></div>
     <div class="detail"></div>
   </div>`;
@@ -481,11 +483,11 @@ function detailHTML(g){
   const loc=g.location||'Loc';
   const rowFor=(label,win,sp)=>{
     const s=split(g,win,sp);
-    if(!s)return `<tr><td class="rl">${esc(label)}</td><td colspan="7" style="color:var(--muted-2)">no games</td></tr>`;
-    return `<tr><td class="rl">${esc(label)}</td><td>${fmtPct(hitPct(s))}</td><td class="nw">${hits(s)}/${s.n}</td><td>${s.p}</td><td>${fmtLine(s.line)}</td><td>${fmtLine(s.stat)}</td><td>${fmtSigned(s.margin,1)}</td><td>${fmtPct(mktPct(s))}</td></tr>`;
+    if(!s)return `<tr><td class="rl">${esc(label)}</td><td colspan="6" style="color:var(--muted-2)">no games</td></tr>`;
+    return `<tr><td class="rl">${esc(label)}</td><td>${fmtPct(hitPct(s))}</td><td class="nw">${hits(s)}/${games(s)}</td><td>${fmtLine(s.line)}</td><td>${fmtLine(s.stat)}</td><td>${fmtSigned(s.margin,1)}</td><td>${fmtPct(mktPct(s))}</td></tr>`;
   };
   return `<div class="panel"><div class="panel-h">${side==='over'?'Over':'Under'} each game's closing line</div>
-    <div class="mini-scroll"><table class="mini clr-detail"><thead><tr><th></th><th>Hit%</th><th>Hits</th><th>Push</th><th>Line</th><th>Avg</th><th>+/−</th><th>Implied</th></tr></thead><tbody>
+    <div class="mini-scroll"><table class="mini clr-detail"><thead><tr><th></th><th>Hit%</th><th>Hits</th><th>Line</th><th>Avg</th><th>+/−</th><th>Implied</th></tr></thead><tbody>
       ${rowFor('Season · All','Season','All')}
       ${rowFor('Season · '+loc,'Season','loc')}
       ${rowFor('L30 · All','L30','All')}
