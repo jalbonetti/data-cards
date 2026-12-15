@@ -67,6 +67,29 @@
   .form .fc-d { color: var(--muted); background: var(--surface); }
   .form .fc-l { color: #fca5a5; background: rgba(248,113,113,.14); }
   .form .fs { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; min-width: 84px; text-align: right; }
+  .expand-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .exp-btn { background: none; border: 1px solid var(--line); color: var(--brand); font-weight: 700; font-size: 12px; border-radius: 8px; padding: 6px 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; font-family: var(--font); }
+  .exp-btn:hover { border-color: var(--brand); }
+  .exp-btn .car { transition: transform .15s ease; }
+  .card.open .exp-btn .car { transform: rotate(180deg); }
+  .detail { display: none; margin: 10px -14px -12px; border-top: 1px solid var(--line); background: var(--inset); padding: 4px 14px 14px; }
+  .card.open .detail { display: block; }
+  .panel { margin-top: 12px; }
+  .panel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--brand); margin: 0 0 6px; }
+  .mini-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.mini th, table.mini td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line-2); white-space: nowrap; color: var(--ink); font-weight: 600; }
+  table.mini th:first-child, table.mini td:first-child { text-align: left; color: var(--muted); position: sticky; left: 0; background: var(--inset); }
+  table.mini thead th { color: var(--muted-2); font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--line); }
+  table.mini td .rk { color: var(--muted-2); font-weight: 600; font-size: 10.5px; }
+  table.mini td.pl { max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .res { display: inline-block; width: 16px; text-align: center; border-radius: 4px; font-size: 10px; font-weight: 800; }
+  .res.W { color: var(--good); background: var(--good-bg); } .res.D { color: var(--muted); background: var(--surface); } .res.L { color: #fca5a5; background: rgba(248,113,113,.14); }
+  .note-sm { font-size: 10px; color: var(--muted-2); margin-top: 5px; line-height: 1.3; }
+  .tg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .tg button { background: none; border: 0; color: var(--muted); font: 700 10px var(--font); letter-spacing: .4px; text-transform: uppercase; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+  .tg button.on { background: var(--accent-soft); color: var(--brand); }
+  .more-btn { background: none; border: 0; color: var(--brand); font: 700 11px var(--font); padding: 6px 0 0; cursor: pointer; }
   @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
   /* phones: search on its own full-width row, League and Sort share the row below */
   @media (max-width: 640px) {
@@ -100,6 +123,8 @@ const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const TABLE = "SoccerMatchups";
 const COLS = ['Matchup','League','Game Time','Moneyline','Win Probability','Spread','Total', 'Away Form', 'Home Form', 'Away Goals', 'Home Goals', 'Away Record', 'Home Record'];
 const BASE_COLS = COLS.slice(0, 7);   // before the form columns exist (soccer-tools.sql not run yet)
+COLS.push('Detail');                  // jsonb (soccer-detail.sql)
+const FORM_COLS = COLS.slice(0, -1);
 const PAGE_SIZE = 1000;
 const CACHE_KEY = "soccermu_v1", CACHE_TTL = 5 * 60 * 1000;
 const LEAGUE_ORDER = ['EPL','Champions League','La Liga','Serie A','Bundesliga','Ligue 1','MLS'];
@@ -112,7 +137,8 @@ let useCols = COLS;
 async function fetchPage(offset){
   const get = cols => fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=${encodeURIComponent(cols.map(c => `"${c}"`).join(','))}`, { headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY, Accept: "application/json", 'Range-Unit': 'items', Range: `${offset}-${offset + PAGE_SIZE - 1}` } });
   let res = await get(useCols);
-  if (res.status === 400 && useCols === COLS) { useCols = BASE_COLS; res = await get(useCols); }   // form columns not added yet
+  if (res.status === 400 && useCols === COLS) { useCols = FORM_COLS; res = await get(useCols); }        // Detail column not added yet
+  if (res.status === 400 && useCols === FORM_COLS) { useCols = BASE_COLS; res = await get(useCols); }  // form columns not added yet
   if (!res.ok) throw new Error(`Supabase ${res.status}`);
   return res.json();
 }
@@ -166,7 +192,10 @@ function parseRow(r){
   const stamp = r['Game Time'] || '';
   const favPct = Math.max(pr[home] || 0, pr[away] || 0);
   const form = side => ({ form: String(r[side + ' Form'] || '').trim(), goals: String(r[side + ' Goals'] || '').trim(), record: String(r[side + ' Record'] || '').trim() });
-  return { away, home, matchup, league: String(r['League'] || ''), ml, pr, favTeam, favLine, total, favPct, stamp, ms: stampMs(stamp), _q: `${away} ${home}`.toLowerCase(), fAway: form('Away'), fHome: form('Home') };
+  let detail = r['Detail'] || null;
+  if (typeof detail === 'string') { try { detail = JSON.parse(detail); } catch (e) { detail = null; } }
+  if (detail && !detail.away && !detail.home) detail = null;
+  return { key: `${matchup}|${stamp}`, away, home, matchup, league: String(r['League'] || ''), ml, pr, favTeam, favLine, total, favPct, stamp, ms: stampMs(stamp), _q: `${away} ${home}`.toLowerCase(), fAway: form('Away'), fHome: form('Home'), detail };
 }
 
 /* ---------- Render ---------- */
@@ -177,7 +206,7 @@ function card(g){
   const spreadV = g.favLine == null ? '–' : `${esc(g.favTeam)} ${fmtLn(g.favLine)}`;
   const other = g.favTeam === g.home ? g.away : g.home;
   const spreadS = g.favLine == null ? '' : `${esc(other)} ${fmtLn(-g.favLine) || '0.0'}`;
-  return `<div class="card">
+  return `<div class="card" data-key="${esc(g.key)}">
     ${g.league ? `<div class="lg">${esc(g.league)}</div>` : ''}
     <div class="teams">${row(g.away, 'Away')}${row('Draw', '', 'draw')}${row(g.home, 'Home')}</div>
     <div class="tip">Kickoff <b>${esc(fmtStamp(g.stamp) || '–')}</b></div>
@@ -186,6 +215,7 @@ function card(g){
       <div class="tile"><div class="k">Handicap</div><div class="v">${spreadV}</div><div class="s">${spreadS}</div></div>
       <div class="tile"><div class="k">Total goals</div><div class="v">${g.total == null ? '–' : 'O/U ' + g.total}</div></div>
     </div>
+    ${g.detail ? `<div class="expand-row"><button class="exp-btn" type="button">Detail <span class="car">&#9662;</span></button></div><div class="detail"></div>` : ''}
   </div>`;
 }
 /* last five results (oldest → newest), W-D-L and goals for / against per game this season */
@@ -194,6 +224,36 @@ function formBlock(g){
   const chips = f => f.form ? f.form.split(/\s+/).map(x => `<span class="fc fc-${x.toLowerCase()}">${esc(x)}</span>`).join('') : '<span class="fn">–</span>';
   const line = (name, f) => `<div class="fr"><span class="ft">${esc(name)}</span><span class="fcs">${chips(f)}</span><span class="fs">${f.record ? esc(f.record) : ''}${f.goals ? ` · <span title="Goals for / against per game">${esc(f.goals)}</span>` : ''}</span></div>`;
   return `<div class="form"><div class="fh"><span>Form</span><span>W-D-L · GF / GA</span></div>${line(g.away, g.fAway)}${line(g.home, g.fHome)}</div>`;
+}
+/* ---------- Detail (lazy): team numbers, last 5, players ---------- */
+const DSTATE = new Map();   // card key -> { split: 'loc' | 'all', allPlayers: bool }
+const f1 = v => v == null ? '–' : Number(v).toFixed(1);
+const fmtD = d => { const m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}/${+m[2]}` : ''; };
+function detailHTML(g){
+  const D = g.detail, st = DSTATE.get(g.key) || { split: 'loc', allPlayers: false };
+  const A = D.away, H = D.home;
+  const sideOf = (x, locLabel) => !x ? null : { x, v: st.split === 'loc' ? x.loc : x.all, rk: st.split === 'loc' ? x.rankLoc : x.rankAll, locLabel };
+  const cols = [sideOf(A, 'away'), sideOf(H, 'home')].filter(Boolean);
+  const cell = (c, key, fmt, rkKey) => { const v = c.v ? c.v[key] : null; if (v == null) return '–'; const r = rkKey && c.rk ? c.rk[rkKey] : null; return `${fmt(v)}${r ? ` <span class="rk">(#${r})</span>` : ''}`; };
+  const pct = v => v + '%';
+  const rows = [
+    ['Games', c => c.v ? `${c.v.n} <span class="rk">${c.v.w}-${c.v.d}-${c.v.l}</span>` : '–'],
+    ['Goals for', c => cell(c, 'gf', f1, 'gf')], ['Goals against', c => cell(c, 'ga', f1, 'ga')],
+    ['Shots', c => cell(c, 'sh', f1, 'sh')], ['Shots against', c => cell(c, 'sha', f1, 'sha')],
+    ['On target', c => cell(c, 'sot', f1, 'sot')], ['On target against', c => cell(c, 'sota', f1, 'sota')],
+    ['Cards', c => cell(c, 'cards', f1)], ['Clean sheets', c => cell(c, 'cs', pct)], ['Both scored', c => cell(c, 'btts', pct)], ['Over 2.5', c => cell(c, 'o25', pct)],
+  ];
+  const head = `<tr><th></th>${cols.map(c => `<th>${esc(c.x.team)}${st.split === 'loc' ? ` · ${c.locLabel}` : ''}</th>`).join('')}</tr>`;
+  const teamPanel = `<div class="panel"><div class="panel-h"><span>Season · per game (league rank)</span><span class="tg" data-tg="split"><button type="button" data-v="loc" class="${st.split === 'loc' ? 'on' : ''}">Venue</button><button type="button" data-v="all" class="${st.split === 'all' ? 'on' : ''}">All games</button></span></div>
+    <div class="mini-scroll"><table class="mini"><thead>${head}</thead><tbody>${rows.map(([lab, fn]) => `<tr><td>${esc(lab)}</td>${cols.map(c => `<td>${fn(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="note-sm">Venue = ${esc(g.away)} away from home, ${esc(g.home)} at home. All competitions we carry. Rank within the league, #1 = the most (for an against row, the leakiest).</div></div>`;
+  const recent = x => !x || !x.recent.length ? '' : `<div class="panel"><div class="panel-h"><span>${esc(x.team)} · last ${x.recent.length}</span></div><div class="mini-scroll"><table class="mini"><tbody>${x.recent.map(r => `<tr><td>${fmtD(r.d)}</td><td style="text-align:left;color:var(--ink)">${r.ha === 'H' ? 'vs' : '@'} ${esc(r.opp)}</td><td><span class="res ${r.res}">${r.res}</span> ${r.gf}-${r.ga}</td><td><span class="rk">${esc(r.comp)}</span></td></tr>`).join('')}</tbody></table></div></div>`;
+  const players = x => {
+    if (!x || !x.players.length) return '';
+    const list = st.allPlayers ? x.players : x.players.slice(0, 14);
+    return `<div class="panel"><div class="panel-h"><span>${esc(x.team)} · players this season</span></div><div class="mini-scroll"><table class="mini"><thead><tr><th>Player</th><th>Apps</th><th>Starts</th><th>G</th><th>A</th><th>Sh</th><th>SOT</th><th>YC</th></tr></thead><tbody>${list.map(p => `<tr><td class="pl" title="${esc(p.name)}">${esc(p.name)}</td><td>${p.apps}</td><td>${p.starts}</td><td>${p.g}</td><td>${p.a}</td><td>${p.sh}</td><td>${p.sot}</td><td>${p.yc}${p.rc ? ` <span class="rk">+${p.rc}R</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${!st.allPlayers && x.players.length > 14 ? `<button type="button" class="more-btn" data-more="1">Show all ${x.players.length}</button>` : ''}</div>`;
+  };
+  return teamPanel + recent(A) + recent(H) + players(A) + players(H) + `<div class="note-sm">Players sorted by starts. Season totals in every competition we carry; Sh = shots, SOT = on target, YC = yellow cards.</div>`;
 }
 let RAW = [], VIEW = [];
 function fillLeagues(){
@@ -212,8 +272,23 @@ function apply(){
     : ((a.ms || Infinity) - (b.ms || Infinity)) || a.matchup.localeCompare(b.matchup));
   els.count.textContent = VIEW.length;
   if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>No matching games</h3><p>Try another team or league.</p>' : '<h3>No games on the board</h3><p>Matchups appear once lines are posted.</p>'; return; }
-  els.content.hidden = true; els.grid.hidden = false; els.grid.innerHTML = VIEW.map(card).join('');
+  els.content.hidden = true; els.grid.hidden = false; GKEY.clear(); VIEW.forEach(g => GKEY.set(g.key, g)); els.grid.innerHTML = VIEW.map(card).join('');
 }
+const GKEY = new Map();
+els.grid.addEventListener('click', e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const g = GKEY.get(card.dataset.key); if (!g || !g.detail) return;
+  const tgb = e.target.closest('.tg button'), more = e.target.closest('[data-more]');
+  if (tgb || more) {
+    const st = DSTATE.get(g.key) || { split: 'loc', allPlayers: false };
+    if (tgb) st.split = tgb.dataset.v; else st.allPlayers = true;
+    DSTATE.set(g.key, st); card.querySelector('.detail').innerHTML = detailHTML(g); return;
+  }
+  if (!e.target.closest('.exp-btn')) return;
+  const d = card.querySelector('.detail');
+  if (!card.classList.contains('open') && !d.firstChild) d.innerHTML = detailHTML(g);
+  card.classList.toggle('open');
+});
 els.search.addEventListener('input', apply); els.sort.addEventListener('change', apply); els.league.addEventListener('change', apply);
 (async () => {
   const cached = cacheGet();
