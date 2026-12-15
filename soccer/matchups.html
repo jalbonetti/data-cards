@@ -57,6 +57,16 @@
   .state { text-align: center; color: var(--muted); padding: 48px 12px; }
   .state h3 { margin: 0 0 6px; color: var(--ink); font-size: 16px; }
   .loadpill { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 50; }
+  .form { margin-top: 10px; background: var(--inset); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+  .form .fh { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2); }
+  .form .fr { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .form .ft { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .form .fcs { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+  .form .fc { width: 17px; height: 17px; border-radius: 4px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+  .form .fc-w { color: var(--good); background: var(--good-bg); }
+  .form .fc-d { color: var(--muted); background: var(--surface); }
+  .form .fc-l { color: #fca5a5; background: rgba(248,113,113,.14); }
+  .form .fs { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; min-width: 84px; text-align: right; }
   @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
   /* phones: search on its own full-width row, League and Sort share the row below */
   @media (max-width: 640px) {
@@ -88,7 +98,8 @@
 const SUPABASE_URL = "https://hcwolbvmffkmjcxsumwn.supabase.co";
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhjd29sYnZtZmZrbWpjeHN1bXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNDQzMTIsImV4cCI6MjA1NTkyMDMxMn0.tM4RwXZpZM6ZHuFFMhWcKYLT3E4NA6Ig90CHw7QtJf0";
 const TABLE = "SoccerMatchups";
-const COLS = ['Matchup','League','Game Time','Moneyline','Win Probability','Spread','Total'];
+const COLS = ['Matchup','League','Game Time','Moneyline','Win Probability','Spread','Total', 'Away Form', 'Home Form', 'Away Goals', 'Home Goals', 'Away Record', 'Home Record'];
+const BASE_COLS = COLS.slice(0, 7);   // before the form columns exist (soccer-tools.sql not run yet)
 const PAGE_SIZE = 1000;
 const CACHE_KEY = "soccermu_v1", CACHE_TTL = 5 * 60 * 1000;
 const LEAGUE_ORDER = ['EPL','Champions League','La Liga','Serie A','Bundesliga','Ligue 1','MLS'];
@@ -97,9 +108,11 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const els = { grid: document.getElementById('grid'), content: document.getElementById('content'), count: document.getElementById('count'), search: document.getElementById('search'), sort: document.getElementById('sortSel'), league: document.getElementById('leagueSel'), pill: document.getElementById('pill') };
 
 /* ---------- Supabase (explicit columns, paginate until a short page = complete) ---------- */
+let useCols = COLS;
 async function fetchPage(offset){
-  const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=${encodeURIComponent(COLS.map(c => `"${c}"`).join(','))}`;
-  const res = await fetch(url, { headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY, Accept: "application/json", 'Range-Unit': 'items', Range: `${offset}-${offset + PAGE_SIZE - 1}` } });
+  const get = cols => fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=${encodeURIComponent(cols.map(c => `"${c}"`).join(','))}`, { headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY, Accept: "application/json", 'Range-Unit': 'items', Range: `${offset}-${offset + PAGE_SIZE - 1}` } });
+  let res = await get(useCols);
+  if (res.status === 400 && useCols === COLS) { useCols = BASE_COLS; res = await get(useCols); }   // form columns not added yet
   if (!res.ok) throw new Error(`Supabase ${res.status}`);
   return res.json();
 }
@@ -152,7 +165,8 @@ function parseRow(r){
   const total = tm ? parseFloat(tm[1]) : null;
   const stamp = r['Game Time'] || '';
   const favPct = Math.max(pr[home] || 0, pr[away] || 0);
-  return { away, home, matchup, league: String(r['League'] || ''), ml, pr, favTeam, favLine, total, favPct, stamp, ms: stampMs(stamp), _q: `${away} ${home}`.toLowerCase() };
+  const form = side => ({ form: String(r[side + ' Form'] || '').trim(), goals: String(r[side + ' Goals'] || '').trim(), record: String(r[side + ' Record'] || '').trim() });
+  return { away, home, matchup, league: String(r['League'] || ''), ml, pr, favTeam, favLine, total, favPct, stamp, ms: stampMs(stamp), _q: `${away} ${home}`.toLowerCase(), fAway: form('Away'), fHome: form('Home') };
 }
 
 /* ---------- Render ---------- */
@@ -167,11 +181,19 @@ function card(g){
     ${g.league ? `<div class="lg">${esc(g.league)}</div>` : ''}
     <div class="teams">${row(g.away, 'Away')}${row('Draw', '', 'draw')}${row(g.home, 'Home')}</div>
     <div class="tip">Kickoff <b>${esc(fmtStamp(g.stamp) || '–')}</b></div>
+    ${formBlock(g)}
     <div class="tiles">
       <div class="tile"><div class="k">Handicap</div><div class="v">${spreadV}</div><div class="s">${spreadS}</div></div>
       <div class="tile"><div class="k">Total goals</div><div class="v">${g.total == null ? '–' : 'O/U ' + g.total}</div></div>
     </div>
   </div>`;
+}
+/* last five results (oldest → newest), W-D-L and goals for / against per game this season */
+function formBlock(g){
+  if (!g.fAway.form && !g.fHome.form) return '';
+  const chips = f => f.form ? f.form.split(/\s+/).map(x => `<span class="fc fc-${x.toLowerCase()}">${esc(x)}</span>`).join('') : '<span class="fn">–</span>';
+  const line = (name, f) => `<div class="fr"><span class="ft">${esc(name)}</span><span class="fcs">${chips(f)}</span><span class="fs">${f.record ? esc(f.record) : ''}${f.goals ? ` · <span title="Goals for / against per game">${esc(f.goals)}</span>` : ''}</span></div>`;
+  return `<div class="form"><div class="fh"><span>Form</span><span>W-D-L · GF / GA</span></div>${line(g.away, g.fAway)}${line(g.home, g.fHome)}</div>`;
 }
 let RAW = [], VIEW = [];
 function fillLeagues(){
@@ -189,7 +211,7 @@ function apply(){
     : s === 'total' ? ((b.total || 0) - (a.total || 0))
     : ((a.ms || Infinity) - (b.ms || Infinity)) || a.matchup.localeCompare(b.matchup));
   els.count.textContent = VIEW.length;
-  if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>No matching games</h3><p>Try another team or league.</p>' : '<h3>No games on the board</h3><p>Matchups appear once today\'s lines are posted.</p>'; return; }
+  if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>No matching games</h3><p>Try another team or league.</p>' : '<h3>No games on the board</h3><p>Matchups appear once lines are posted.</p>'; return; }
   els.content.hidden = true; els.grid.hidden = false; els.grid.innerHTML = VIEW.map(card).join('');
 }
 els.search.addEventListener('input', apply); els.sort.addEventListener('change', apply); els.league.addEventListener('change', apply);
