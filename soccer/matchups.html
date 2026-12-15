@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bettor Results — Soccer Matchups</title>
+<style>
+  /* ============================================================
+     SOCCER MATCHUPS — bare-bones slate card (same shape as NCAAB)
+     One card per game: kickoff, 3-way moneyline (away / draw / home) with the
+     devigged chances, consensus handicap and total. League filter.
+     Same theme tokens as the EV card; all styles scoped to .wrap.
+     ============================================================ */
+  .wrap {
+    --brand: #6FD5DC; --brand-dark: #57C6CE; --glow: rgba(111,213,220,.28); --accent-soft: rgba(111,213,220,.14);
+    --surface: #2d1b45; --surface-2: #33204d; --inset: #1d1230;
+    --good: #6ee7b7; --good-bg: rgba(52,211,153,.16); --warn: #fcd34d; --warn-bg: rgba(251,191,36,.14);
+    --away: #a5b4fc; --away-bg: rgba(129,140,248,.18);
+    --card: #1E1830; --ink: #e8e0f0; --muted: #a89bbe; --muted-2: #7a6b8f;
+    --line: rgba(255,255,255,.10); --line-2: rgba(255,255,255,.06);
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 22px rgba(0,0,0,.28);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    max-width: 1180px; margin: 0 auto; padding: 0 12px 48px;
+    background: transparent; color: var(--ink); font-family: var(--font);
+    -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  }
+  .wrap, .wrap *, .wrap *::before, .wrap *::after { box-sizing: border-box; }
+  .hdr { position: sticky; top: 0; z-index: 30; }
+  .bar { background: #1E1830; backdrop-filter: blur(10px); border: 1px solid var(--line); margin: 0 -12px; padding: 10px 12px; border-radius: 0 0 14px 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .title { font-size: 15px; font-weight: 700; margin-right: auto; display: flex; align-items: baseline; gap: 8px; }
+  .title .count { font-size: 11px; font-weight: 700; color: var(--brand); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; }
+  .field { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; font-family: var(--font); font-size: 13px; color: var(--ink); padding: 8px 10px; height: 36px; min-width: 200px; }
+  .field::placeholder { color: var(--muted-2); }
+  .seg { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 0 4px 0 10px; height: 36px; }
+  .seg label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .seg select { background: transparent; border: none; color: var(--ink); font-weight: 600; font-size: 13px; height: 34px; }
+  .seg select option { color: var(--ink); background: var(--surface); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; padding: 14px 14px 12px; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--brand); }
+  .teams { display: flex; flex-direction: column; gap: 2px; }
+  .team { font-size: 15px; font-weight: 700; line-height: 1.25; display: flex; align-items: baseline; gap: 8px; }
+  .team .tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2); }
+  .team .ml { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; }
+  .team .ml.fav { color: var(--good); background: var(--good-bg); border-color: transparent; }
+  .at { font-size: 11px; color: var(--muted-2); font-weight: 700; padding-left: 2px; }
+  .tip { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .tip b { color: var(--ink); font-weight: 700; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .tile { background: var(--inset); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; }
+  .tile .k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2); }
+  .tile .v { font-size: 15px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .lg { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--brand); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; margin-bottom: 8px; }
+  .team .pct { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+  .team.draw { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .state { text-align: center; color: var(--muted); padding: 48px 12px; }
+  .state h3 { margin: 0 0 6px; color: var(--ink); font-size: 16px; }
+  .loadpill { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 50; }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } .field { min-width: 0; flex: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="bar">
+      <div class="title">Matchups <span class="count" id="count">0</span></div>
+      <input class="field" id="search" type="search" placeholder="Search team…" autocomplete="off">
+      <div class="seg"><label>League</label>
+        <select id="leagueSel"><option value="">All</option></select>
+      </div>
+      <div class="seg"><label>Sort</label>
+        <select id="sortSel"><option value="time">Kickoff</option><option value="fav">Favorite</option><option value="total">Total</option><option value="name">Matchup</option></select>
+      </div>
+    </div>
+  </div>
+  <div class="grid" id="grid" hidden></div>
+  <div class="state" id="content"><h3>Loading…</h3></div>
+  <div class="loadpill" id="pill" hidden>Loading…</div>
+</div>
+<script>
+const SUPABASE_URL = "https://hcwolbvmffkmjcxsumwn.supabase.co";
+const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhjd29sYnZtZmZrbWpjeHN1bXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNDQzMTIsImV4cCI6MjA1NTkyMDMxMn0.tM4RwXZpZM6ZHuFFMhWcKYLT3E4NA6Ig90CHw7QtJf0";
+const TABLE = "SoccerMatchups";
+const COLS = ['Matchup','League','Game Time','Moneyline','Win Probability','Spread','Total'];
+const PAGE_SIZE = 1000;
+const CACHE_KEY = "soccermu_v1", CACHE_TTL = 5 * 60 * 1000;
+const LEAGUE_ORDER = ['EPL','Champions League','La Liga','Serie A','Bundesliga','Ligue 1','MLS'];
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const els = { grid: document.getElementById('grid'), content: document.getElementById('content'), count: document.getElementById('count'), search: document.getElementById('search'), sort: document.getElementById('sortSel'), league: document.getElementById('leagueSel'), pill: document.getElementById('pill') };
+
+/* ---------- Supabase (explicit columns, paginate until a short page = complete) ---------- */
+async function fetchPage(offset){
+  const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=${encodeURIComponent(COLS.map(c => `"${c}"`).join(','))}`;
+  const res = await fetch(url, { headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY, Accept: "application/json", 'Range-Unit': 'items', Range: `${offset}-${offset + PAGE_SIZE - 1}` } });
+  if (!res.ok) throw new Error(`Supabase ${res.status}`);
+  return res.json();
+}
+async function fetchAll(){
+  let out = [], off = 0;
+  for (;;) { const rows = await fetchPage(off); out = out.concat(rows); if (rows.length < PAGE_SIZE) break; off += rows.length; }
+  return out;
+}
+function cacheGet(){ try { const r = sessionStorage.getItem(CACHE_KEY); if (!r) return null; const o = JSON.parse(r); return (Date.now() - o.t) < CACHE_TTL ? o.rows : null; } catch (e) { return null; } }
+function cacheSet(rows){ try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), rows })); } catch (e) {} }
+
+/* ---------- Parse ---------- */
+/* "7:30 AM ET 12/20/2026" -> ms (DST-aware ET) */
+function stampMs(v){
+  const s = String(v || '');
+  const m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*E[DS]?T\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+  if (!m) return null;
+  let h = +m[1] % 12; if (m[3].toUpperCase() === 'PM') h += 12;
+  const y = +m[6], mo = +m[4] - 1, d = +m[5];
+  const mar = new Date(Date.UTC(y, 2, 1)), nov = new Date(Date.UTC(y, 10, 1));
+  const dstStart = 1 + ((7 - mar.getUTCDay()) % 7) + 7, dstEnd = 1 + ((7 - nov.getUTCDay()) % 7);
+  const off = ((mo > 2) || (mo === 2 && d >= dstStart)) && ((mo < 10) || (mo === 10 && d < dstEnd)) ? 4 : 5;
+  return Date.UTC(y, mo, d, h + off, +m[2]);
+}
+function fmtStamp(v){
+  const s = String(v || ''); const tm = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i); const dm = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const t = tm ? `${+tm[1]}:${tm[2]} ${tm[3].toUpperCase()} ET` : '';
+  if (!dm) return t;
+  const d = new Date(+dm[3], +dm[1] - 1, +dm[2]);
+  return `${t} · ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]} ${+dm[1]}/${+dm[2]}`;
+}
+/* "Arsenal +190 / Draw +240 / Chelsea +150" -> { Arsenal: 190, Draw: 240, Chelsea: 150 } (team names can hold spaces) */
+function splitTriple(str, re){
+  const out = {};
+  for (const part of String(str || '').split(' / ')) { const m = part.trim().match(re); if (m) out[m[1].trim()] = m[2]; }
+  return out;
+}
+const fmtLn = n => { if (n == null || isNaN(n)) return ''; const v = Number.isInteger(n * 2) ? n.toFixed(1) : String(n); return (n > 0 ? '+' : '') + v; };
+function parseRow(r){
+  const matchup = String(r['Matchup'] || '').trim();
+  const at = matchup.lastIndexOf(' @ ');
+  const away = at >= 0 ? matchup.slice(0, at).trim() : matchup, home = at >= 0 ? matchup.slice(at + 3).trim() : '';
+  const mlRaw = splitTriple(r['Moneyline'], /^(.*?)\s*([+-]\d+)$/);
+  const ml = {}; for (const k in mlRaw) ml[k] = parseInt(mlRaw[k], 10);
+  const prRaw = splitTriple(r['Win Probability'], /^(.*?)\s*(\d+)%$/);
+  const pr = {}; for (const k in prRaw) pr[k] = parseInt(prRaw[k], 10);
+  const sm = String(r['Spread'] || '').trim().match(/^(.*?)\s*([+-]?\d+(?:\.\d+)?)$/);
+  const favTeam = sm ? sm[1].trim() : '', favLine = sm ? parseFloat(sm[2]) : null;
+  const tm = String(r['Total'] || '').match(/(\d+(?:\.\d+)?)/);
+  const total = tm ? parseFloat(tm[1]) : null;
+  const stamp = r['Game Time'] || '';
+  const favPct = Math.max(pr[home] || 0, pr[away] || 0);
+  return { away, home, matchup, league: String(r['League'] || ''), ml, pr, favTeam, favLine, total, favPct, stamp, ms: stampMs(stamp), _q: `${away} ${home}`.toLowerCase() };
+}
+
+/* ---------- Render ---------- */
+const fmtOdds = n => n == null || isNaN(n) ? '–' : (n > 0 ? '+' + n : String(n));
+function card(g){
+  const fav = [g.away, 'Draw', g.home].reduce((b, k) => (g.ml[k] != null && (b == null || g.ml[k] < g.ml[b])) ? k : b, null);   // shortest price
+  const row = (label, tag, cls) => `<div class="team${cls ? ' ' + cls : ''}"><span class="tag">${tag}</span>${esc(label)}<span class="pct">${g.pr[label] != null ? g.pr[label] + '%' : ''}</span><span class="ml${label === fav ? ' fav' : ''}">${fmtOdds(g.ml[label])}</span></div>`;
+  const spreadV = g.favLine == null ? '–' : `${esc(g.favTeam)} ${fmtLn(g.favLine)}`;
+  const other = g.favTeam === g.home ? g.away : g.home;
+  const spreadS = g.favLine == null ? '' : `${esc(other)} ${fmtLn(-g.favLine) || '0.0'}`;
+  return `<div class="card">
+    ${g.league ? `<div class="lg">${esc(g.league)}</div>` : ''}
+    <div class="teams">${row(g.away, 'Away')}${row('Draw', '', 'draw')}${row(g.home, 'Home')}</div>
+    <div class="tip">Kickoff <b>${esc(fmtStamp(g.stamp) || '–')}</b></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Handicap</div><div class="v">${spreadV}</div><div class="s">${spreadS}</div></div>
+      <div class="tile"><div class="k">Total goals</div><div class="v">${g.total == null ? '–' : 'O/U ' + g.total}</div></div>
+    </div>
+  </div>`;
+}
+let RAW = [], VIEW = [];
+function fillLeagues(){
+  const cur = els.league.value;
+  const have = [...new Set(RAW.map(g => g.league).filter(Boolean))].sort((a, b) => { const ia = LEAGUE_ORDER.indexOf(a), ib = LEAGUE_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+  els.league.innerHTML = '<option value="">All</option>' + have.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+  els.league.value = have.includes(cur) ? cur : '';
+}
+function apply(){
+  const q = els.search.value.trim().toLowerCase(), lg = els.league.value;
+  VIEW = RAW.filter(g => (!q || g._q.includes(q)) && (!lg || g.league === lg));
+  const s = els.sort.value;
+  VIEW.sort((a, b) => s === 'name' ? a.matchup.localeCompare(b.matchup)
+    : s === 'fav' ? (b.favPct - a.favPct)
+    : s === 'total' ? ((b.total || 0) - (a.total || 0))
+    : ((a.ms || Infinity) - (b.ms || Infinity)) || a.matchup.localeCompare(b.matchup));
+  els.count.textContent = VIEW.length;
+  if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>No matching games</h3><p>Try another team or league.</p>' : '<h3>No games on the board</h3><p>Matchups appear once today\'s lines are posted.</p>'; return; }
+  els.content.hidden = true; els.grid.hidden = false; els.grid.innerHTML = VIEW.map(card).join('');
+}
+els.search.addEventListener('input', apply); els.sort.addEventListener('change', apply); els.league.addEventListener('change', apply);
+(async () => {
+  const cached = cacheGet();
+  if (cached) { RAW = cached.map(parseRow); fillLeagues(); apply(); }
+  else els.pill.hidden = false;
+  try { const rows = await fetchAll(); cacheSet(rows); RAW = rows.map(parseRow); fillLeagues(); apply(); }
+  catch (e) { if (!RAW.length) { els.content.innerHTML = '<h3>Couldn\'t load</h3><p>' + esc(e.message) + '</p>'; } }
+  finally { els.pill.hidden = true; }
+})();
+</script>
+</body>
+</html>
