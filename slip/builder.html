@@ -336,15 +336,15 @@ var STORE_KEY = 'slipBuilder.v1';
 /* Sports: same tables the EV cards and the front page read. inSeason = months (1-12) the chain runs; out of
    season the row is hidden and nothing is fetched. prefixes = player-prop table prefixes (MLB has two). */
 var SPORTS = [
-  { key: 'NBA',   label: 'NBA',            months: [10,11,12,1,2,3,4,5,6],  prop: [['BasketPlayerPropOdds','Player']],  game: 'BasketGameOdds',   ex: 'BasketExchangeOdds' },
-  { key: 'NHL',   label: 'NHL',            months: [10,11,12,1,2,3,4,5,6],  prop: [['HockeyPlayerPropOdds','Player']],  game: 'HockeyGameOdds',   ex: 'HockeyExchangeOdds' },
-  { key: 'NFL',   label: 'NFL',            months: [8,9,10,11,12,1,2],      prop: [['FootballPlayerPropOdds','Player']], game: 'FootballGameOdds', ex: 'FootballExchangeOdds' },
-  { key: 'NCAAF', label: 'College football', months: [8,9,10,11,12,1],      prop: [['CFBallPlayerPropOdds','Player']],  game: 'CFBallGameOdds',   ex: 'CFBallExchangeOdds' },
-  { key: 'NCAAM', label: "Men's college hoops", months: [11,12,1,2,3,4],    prop: [['CBBallPlayerPropOdds','Player']],  game: 'CBBallGameOdds',   ex: 'CBBallExchangeOdds' },
-  { key: 'NCAAW', label: "Women's college hoops", months: [11,12,1,2,3,4],  prop: [],                                   game: 'CBBallWGameOdds',  ex: 'CBBallWExchangeOdds' },
   { key: 'MLB',   label: 'MLB',            months: [3,4,5,6,7,8,9,10],      prop: [['BaseballBatterPropOdds','Batter'],['BaseballPitcherPropOdds','Pitcher']], game: 'BaseballGameOdds', ex: 'BaseballExchangeOdds' },
-  { key: 'WNBA',  label: 'WNBA',           months: [5,6,7,8,9,10],          prop: [['WBasketPlayerPropOdds','Player']], game: 'WBasketGameOdds',  ex: 'WBasketExchangeOdds' },
+  { key: 'NBA',   label: 'NBA',            months: [10,11,12,1,2,3,4,5,6],  prop: [['BasketPlayerPropOdds','Player']],  game: 'BasketGameOdds',   ex: 'BasketExchangeOdds' },
+  { key: 'NCAAF', label: 'NCAAF', months: [8,9,10,11,12,1],      prop: [['CFBallPlayerPropOdds','Player']],  game: 'CFBallGameOdds',   ex: 'CFBallExchangeOdds' },
+  { key: 'NCAAM', label: 'NCAAM', months: [11,12,1,2,3,4],    prop: [['CBBallPlayerPropOdds','Player']],  game: 'CBBallGameOdds',   ex: 'CBBallExchangeOdds' },
+  { key: 'NCAAW', label: 'NCAAW', months: [11,12,1,2,3,4],  prop: [],                                   game: 'CBBallWGameOdds',  ex: 'CBBallWExchangeOdds' },
+  { key: 'NFL',   label: 'NFL',            months: [8,9,10,11,12,1,2],      prop: [['FootballPlayerPropOdds','Player']], game: 'FootballGameOdds', ex: 'FootballExchangeOdds' },
+  { key: 'NHL',   label: 'NHL',            months: [10,11,12,1,2,3,4,5,6],  prop: [['HockeyPlayerPropOdds','Player']],  game: 'HockeyGameOdds',   ex: 'HockeyExchangeOdds' },
   { key: 'Soccer', label: 'Soccer',        months: [1,2,3,4,5,6,7,8,9,10,11,12], prop: [['SoccerPlayerPropOdds','Player']], game: 'SoccerGameOdds', ex: null },   /* 2026-12-15: EPL, UCL, La Liga, Serie A, Bundesliga, Ligue 1, MLS; moneyline is 3-way (Draw is a side) */
+  { key: 'WNBA',  label: 'WNBA',           months: [5,6,7,8,9,10],          prop: [['WBasketPlayerPropOdds','Player']], game: 'WBasketGameOdds',  ex: 'WBasketExchangeOdds' },
 ];
 /* Books the pivots price. Order = tiebreak when the same price is on several (same as the front page). */
 var BOOKS = ['DraftKings', 'FanDuel', 'BetMGM', 'BetRivers', 'Caesars', 'Fliff', 'Pinnacle', 'Fanatics'];
