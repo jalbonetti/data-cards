@@ -67,6 +67,7 @@
   .pager button{height:28px;border:1px solid var(--line);border-radius:7px;background:var(--inset);color:var(--ink);font-family:inherit;font-size:12px;padding:0 10px;cursor:pointer;}
   .pager button:disabled{opacity:.4;cursor:default;}
   a.lnk{color:var(--brand);text-decoration:none;font-weight:700;}
+  .ahead{font-size:10.5px;font-weight:600;color:var(--warn,#fcd34d);white-space:nowrap;}
   /* mobile: panels must not inherit the table's min-content width (grid items default to
      min-width:auto, which pushed the whole page wider than the phone and killed scrolling);
      tables scroll sideways inside their panel instead */
@@ -100,6 +101,7 @@
     <div class="seg"><label>Books</label><div class="ms" id="msBooks"></div></div>
     <div class="seg"><label>Bankroll $</label><input class="field n" id="bankroll" type="number" min="1" step="50" value="1000"></div>
     <div class="seg"><label>Daily budget</label><input type="range" id="budget" min="1" max="25" step="1" value="25"><span id="budgetLbl">25%</span></div>
+    <div class="seg" title="Bets on later games (seen before game day), placed from their own pot: at most this % of the bankroll waiting on games at once. Each is posted on its game date once graded. 0 = game day only."><label>Future budget</label><input type="range" id="future" min="0" max="5" step="0.5" value="3"><span id="futureLbl">3%</span></div>
     <div class="seg"><label>Stakes</label><div class="tg" id="sizingTg"><button data-s="kelly" class="on">¼ Kelly</button><button data-s="flat">Flat 1%</button></div></div>
     <div class="seg"><label>Rank by</label><div class="tg" id="rankTg"><button data-k="kelly" class="on">Bet size</button><button data-k="ev">EV %</button></div></div>
     <div class="seg"><label>Min EV %</label><input class="field n" id="minEv" type="number" min="0" max="30" step="0.5" value="3"></div>
@@ -126,6 +128,10 @@
     <div class="panel" style="grid-column:1/-1">
       <div class="panel-h">Day by day</div>
       <div class="tscroll" id="daily"></div>
+    </div>
+    <div class="panel" style="grid-column:1/-1" id="heldPanel" hidden>
+      <div class="panel-h">Held for later games <span id="heldSub"></span></div>
+      <div class="tscroll" id="held"></div>
     </div>
     <div class="panel" style="grid-column:1/-1">
       <div class="panel-h">Bets <span id="betsSub"></span></div>
@@ -160,6 +166,13 @@
  *              then capped at the remaining budget; stop when the budget is spent
  *   settle   win -> +stake*(dec-1), loss -> -stake, push/void -> 0
  *   bankroll_end = bankroll_start + day profit; next day sizes off bankroll_end (dips shrink stakes)
+ *
+ * Bets on later games (2026-12-16, opts.futurePct, default 3):
+ *   The ledger also records prices seen BEFORE game day (Key ends '|early@<ET date seen>'). Each day, after the
+ *   game-day plan, those first seen that day are replayed in capture order and placed from a separate pot: the stakes
+ *   still waiting on their games may never exceed futurePct % of that morning's bankroll. They are sized off that
+ *   morning's bankroll, count toward the per-game cap and block the same player-prop on game day (never bet twice).
+ *   A held bet is posted on its GAME date, once graded; until then it is listed in totals.held. futurePct 0 = off.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -255,6 +268,11 @@
   function baseKey(b) { var p = keyParts(b); return p ? p[0] + '|' + p[1] + '|' + p[3] + '|' + p[4] : null; }                       // player-prop for the day
   function marketKey(b) { var p = keyParts(b); return p ? p[0] + '|' + p[1] + '|' + p[3] + '|' + p[4] + '|' + p[5] + '|' + String(b['Line'] == null ? '' : b['Line']) : null; }   // exact market
   function gameKey(b) { var p = keyParts(b); var m = b['Matchup']; return p && m ? p[0] + '|' + p[1] + '|' + String(m) : null; }
+  /* early rows (2026-12-16): a price seen before game day is its own ledger row, Key + '|early@YYYY-MM-DD' (the ET date
+     it was seen). betDate() returns that date for early rows and null for game-day rows. */
+  var EARLY_TAG = 'early@';
+  function betDate(b) { var p = String(b['Key'] || '').split('|'); return p.length >= 7 && p[6].indexOf(EARLY_TAG) === 0 ? p[6].slice(EARLY_TAG.length) : null; }
+  function copyMap(m) { var o = {}; if (m) for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k)) o[k] = m[k]; return o; }
 
   function stampMs(stamp) {   // "7:30 PM ET 11/8/2026" (ledger Game Time) -> epoch ms; ISO strings pass through
     if (stamp == null || stamp === '') return null;
@@ -282,7 +300,7 @@
     var slate = Object.keys(starts).map(function (k) { return starts[k]; }).sort(function (a, b2) { return a - b2; });
     var G = slate.length || 1;
     order.sort(function (a, b2) { return runs[a].at - runs[b2].at; });
-    var spent = 0, placed = [], runLog = [], placedBase = {}, perGameN = {}, perPlayerN = {};
+    var spent = 0, placed = [], runLog = [], placedBase = copyMap(opts.placedBase), perGameN = copyMap(opts.perGameN), perPlayerN = {};   // seeded with bets already placed ahead (2026-12-16)
     for (var r = 0; r < order.length; r++) {
       var run = runs[order[r]], t = run.at;
       var within = 0; for (var g = 0; g < slate.length; g++) if (slate[g] <= t + lookahead) within++;
@@ -315,41 +333,70 @@
     var rankBy = opts.rankBy === 'ev' ? 'ev' : 'kelly';   // order bets are placed each day: 'kelly' = biggest recommended stake first (default), 'ev' = highest EV % first
     var mode = opts.mode === 'eod' ? 'eod' : 'live';     // 'live' (the rule since 2026-11-09): picks locked as seen, budget paced to the slate. 'eod' = best of the whole day's board — kept only for comparison, never published
     var lookaheadHours = opts.lookaheadHours != null ? +opts.lookaheadHours : 5;
+    var futurePct = opts.futurePct != null && opts.futurePct !== '' ? Math.min(10, Math.max(0, +opts.futurePct)) : 3;   // pot for bets on later games (2026-12-16)
 
-    // bucket by game date
-    var byDay = {};
+    // bucket by game date (game-day rows) and by the date seen (early rows)
+    var byDay = {}, earlyByDay = {}, dateSet = {};
     for (var i = 0; i < bets.length; i++) {
       var b = bets[i];
       var st = String(b['Status'] || '').toLowerCase();
-      if (st !== 'win' && st !== 'loss' && st !== 'push' && st !== 'void') continue;   // pending never counts
+      var bd = betDate(b);
+      var settled = st === 'win' || st === 'loss' || st === 'push' || st === 'void';
+      if (!settled && !(bd && st === 'pending')) continue;   // pending never counts, except an early bet: it can be placed and held
       var d = String(b['Game Date'] || '');
       if (!d) continue;
-      if (from && d < from) continue;
-      if (to && d > to) continue;
+      if (bd) { if (futurePct <= 0 || (from && bd < from) || (to && bd > to)) continue; }   // early: placed inside the window
+      else { if (from && d < from) continue; if (to && d > to) continue; }
       if (sports && !sports.has(b['Sport'])) continue;
       if (books && !books.has(b['Book'])) continue;
       var evv = num(b['EV %']); if (evv === null || evv < minEv || evv > maxEv) continue;
       var od = num(b['Odds']); if (od === null || od > maxOdds) continue;
-      (byDay[d] = byDay[d] || []).push(b);
+      if (bd) { (earlyByDay[bd] = earlyByDay[bd] || []).push(b); dateSet[bd] = 1; if (settled && !(to && d > to)) dateSet[d] = 1; }
+      else { (byDay[d] = byDay[d] || []).push(b); dateSet[d] = 1; }
     }
-    var dates = Object.keys(byDay).sort();
+    var dates = Object.keys(dateSet).sort();
+    var earlyBase = {}, earlyGameN = {}, openEarly = [];   // player-props placed ahead, per-game counts, held bets { bet, stake, placedOn, gameDate }
 
     var bankroll = start, days = [];
     var T = { bets: 0, wins: 0, losses: 0, pushes: 0, voids: 0, staked: 0, profit: 0, peak: start, maxDrawdown: 0, days: dates.length, daysUp: 0, daysDown: 0 };
     for (var di = 0; di < dates.length; di++) {
-      var date = dates[di], list = byDay[date].slice();
+      var date = dates[di], list = (byDay[date] || []).slice();
       list.sort(function (a, b2) {
         if (rankBy === 'kelly') { var ka = num(a['Quarter Kelly %']) || 0, kb = num(b2['Quarter Kelly %']) || 0; if (kb !== ka) return kb - ka; }
         var ea = num(a['EV %']) || 0, eb = num(b2['EV %']) || 0; if (eb !== ea) return eb - ea;
         return String(a['Captured At'] || '').localeCompare(String(b2['Captured At'] || ''));
       });
       var dayStart = bankroll;
-      var plan = mode === 'live'
-        ? planDayLive(byDay[date], { bankroll: bankroll, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, rankBy: rankBy, lookaheadHours: lookaheadHours, perGameCap: perGameCap })
-        : planDay(list, { bankroll: bankroll, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, rankBy: rankBy, perGameCap: perGameCap });
-      var day = { date: date, bankrollStart: round2(dayStart), bets: 0, wins: 0, losses: 0, pushes: 0, voids: 0, staked: 0, profit: 0, placed: [] };
-      for (var j = 0; j < plan.placed.length; j++) {
-        var bet = plan.placed[j].bet, stake = plan.placed[j].stake;
+      // 1) game day: the rule as before, skipping any player-prop already bet ahead (and counting those toward the game cap)
+      var plan = !byDay[date] ? { placed: [], remaining: 0, games: 0 } : mode === 'live'
+        ? planDayLive(byDay[date], { bankroll: bankroll, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, rankBy: rankBy, lookaheadHours: lookaheadHours, perGameCap: perGameCap, placedBase: earlyBase, perGameN: earlyGameN })
+        : planDay(list, { bankroll: bankroll, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, rankBy: rankBy, perGameCap: perGameCap, placedBase: copyMap(earlyBase), perGameN: copyMap(earlyGameN) });
+      // 2) bets on later games seen today: replayed in capture order, each run placing from what the future pot has left
+      if (earlyByDay[date]) {
+        var pot = dayStart * futurePct / 100, open = 0;
+        for (var oe = 0; oe < openEarly.length; oe++) if (openEarly[oe].gameDate >= date) open += openEarly[oe].stake;
+        var eruns = {}, eorder = [];
+        earlyByDay[date].forEach(function (x) { var rk = String(x['Captured At']); if (!eruns[rk]) { eruns[rk] = { at: stampMs(x['Captured At']) || 0, bets: [] }; eorder.push(rk); } eruns[rk].bets.push(x); });
+        eorder.sort(function (a, b2) { return eruns[a].at - eruns[b2].at; });
+        for (var er = 0; er < eorder.length; er++) {
+          var erun = eruns[eorder[er]], room = pot - open;
+          if (room < 0.01) break;
+          var ecands = erun.bets.filter(function (x) { var gm = stampMs(x['Game Time']); return gm != null && gm > erun.at; });
+          var eplan = planDay(ecands, { bankroll: dayStart, budgetAbs: room, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, rankBy: rankBy, perGameCap: perGameCap, placedBase: earlyBase, perGameN: earlyGameN });
+          for (var ep = 0; ep < eplan.placed.length; ep++) { var pe = eplan.placed[ep]; open += pe.stake; openEarly.push({ bet: pe.bet, stake: pe.stake, placedOn: date, gameDate: String(pe.bet['Game Date']) }); }
+        }
+      }
+      // 3) settle: today's game-day bets + held bets whose game was today and has been graded
+      var toSettle = plan.placed.map(function (p) { return { bet: p.bet, stake: p.stake, placedOn: null }; });
+      openEarly = openEarly.filter(function (h) {
+        var s0 = String(h.bet['Status']).toLowerCase();
+        if (h.gameDate === date && s0 !== 'pending') { toSettle.push(h); return false; }
+        return true;
+      });
+      if (!byDay[date] && !toSettle.length) continue;   // nothing posts today (only bets placed ahead)
+      var day = { date: date, bankrollStart: round2(dayStart), bets: 0, wins: 0, losses: 0, pushes: 0, voids: 0, staked: 0, profit: 0, placed: [], early: 0 };
+      for (var j = 0; j < toSettle.length; j++) {
+        var bet = toSettle[j].bet, stake = toSettle[j].stake;
         var odds = num(bet['Odds']);
         var status = String(bet['Status']).toLowerCase();
         var pl = 0;
@@ -357,12 +404,15 @@
         else if (status === 'loss') pl = -stake;
         day.bets++; day.staked += stake; day.profit += pl;
         if (status === 'win') day.wins++; else if (status === 'loss') day.losses++; else if (status === 'push') day.pushes++; else day.voids++;
-        day.placed.push({ key: bet['Key'], stake: round2(stake), profit: round2(pl) });
+        var rec = { key: bet['Key'], stake: round2(stake), profit: round2(pl) };
+        if (toSettle[j].placedOn) { rec.placedOn = toSettle[j].placedOn; day.early++; }
+        day.placed.push(rec);
       }
       bankroll = dayStart + day.profit;
       day.staked = round2(day.staked); day.profit = round2(day.profit); day.bankrollEnd = round2(bankroll);
       day.roi = day.staked > 0 ? round2(day.profit / day.staked * 100) : 0;
       if (mode === 'live') { day.unspent = round2(plan.remaining); day.games = plan.games; }
+      day.held = round2(openEarly.reduce(function (a, h) { return a + h.stake; }, 0));
       days.push(day);
       T.bets += day.bets; T.wins += day.wins; T.losses += day.losses; T.pushes += day.pushes; T.voids += day.voids;
       T.staked += day.staked; T.profit += day.profit;
@@ -372,12 +422,16 @@
       if (dd > T.maxDrawdown) T.maxDrawdown = dd;
     }
     T.staked = round2(T.staked); T.profit = round2(T.profit);
+    T.days = days.length;
+    // held: bets placed ahead whose game hasn't been graded yet (posted on the game date once it is)
+    T.held = openEarly.map(function (h) { return { key: h.bet['Key'], stake: round2(h.stake), placedOn: h.placedOn, gameDate: h.gameDate }; });
+    T.heldStake = round2(openEarly.reduce(function (a, h) { return a + h.stake; }, 0));
     T.startBankroll = start; T.endBankroll = round2(bankroll);
     T.roi = T.staked > 0 ? round2(T.profit / T.staked * 100) : 0;
     T.growth = start > 0 ? round2((bankroll - start) / start * 100) : 0;
     T.maxDrawdown = round2(T.maxDrawdown); T.peak = round2(T.peak);
     T.winPct = (T.wins + T.losses) > 0 ? round2(T.wins / (T.wins + T.losses) * 100) : 0;
-    return { days: days, totals: T, opts: { startBankroll: start, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, minEv: minEv, maxOdds: maxOdds, maxEv: maxEv, rankBy: rankBy, mode: mode, lookaheadHours: lookaheadHours } };
+    return { days: days, totals: T, opts: { startBankroll: start, budgetPct: budgetPct, sizing: sizing, perBetCapPct: capPct, flatUnitPct: flatPct, minEv: minEv, maxOdds: maxOdds, maxEv: maxEv, rankBy: rankBy, mode: mode, lookaheadHours: lookaheadHours, futurePct: futurePct } };
   }
 
   /** Flat-unit summary that needs no bankroll: +1u record per (sport, book, day). Used for the daily table. */
@@ -387,6 +441,7 @@
     for (var i = 0; i < bets.length; i++) {
       var b = bets[i], st = String(b['Status'] || '').toLowerCase();
       if (st !== 'win' && st !== 'loss' && st !== 'push' && st !== 'void') continue;
+      if (betDate(b)) continue;   // early prices (2026-12-16) are a second look at the same markets; the flat-unit record stays game-day
       var e = num(b['EV %']); if (e === null || e < minEv || e > maxEv) continue;
       var o = num(b['Odds']); if (o === null || o > maxOdds) continue;
       var k = b['Game Date'] + '|' + b['Sport'] + '|' + b['Book'];
@@ -400,7 +455,7 @@
     return Object.keys(out).map(function (k) { var o = out[k]; o.units = round2(o.units); o.avgEv = o.bets ? round2(o.evSum / o.bets) : 0; delete o.evSum; return o; });
   }
 
-  return { simulate: simulate, planDay: planDay, planDayLive: planDayLive, stampMs: stampMs, flatUnits: flatUnits, decimalOdds: decimalOdds, num: num };
+  return { simulate: simulate, betDate: betDate, planDay: planDay, planDayLive: planDayLive, stampMs: stampMs, flatUnits: flatUnits, decimalOdds: decimalOdds, num: num };
 }));
 
 /* ===================== page ===================== */
@@ -410,9 +465,9 @@ var TABLE = "EVTrackBets";
 var E = window.EVTrackEngine;
 var SPORT_ORDER = ['NFL','NCAAF','NBA','NHL','MLB','WNBA','Soccer'];
 
-var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
+var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, future: 3, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
 var RAW = [], SIM = null, PENDING = 0, LOADED_RANGE = 0, LOADED_FLOOR = null, LOADED_CAP = null;
-var els = {}; ['count','content','grid','chart','legend','stats','statsSub','breakdown','daily','bets','betsSub','search','placedOnly','prev','next','pageLbl','honest','bankroll','budget','budgetLbl','minEv','maxEv','maxOdds'].forEach(function(id){ els[id] = document.getElementById(id); });
+var els = {}; ['count','content','grid','chart','legend','stats','statsSub','breakdown','daily','bets','betsSub','search','placedOnly','prev','next','pageLbl','honest','bankroll','budget','budgetLbl','future','futureLbl','heldPanel','heldSub','held','minEv','maxEv','maxOdds'].forEach(function(id){ els[id] = document.getElementById(id); });
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function money(v){ var a = Math.abs(v); var s = a >= 1000 ? Math.round(a).toLocaleString() : a.toFixed(2); return (v < 0 ? '-$' : '$') + s; }
@@ -521,16 +576,19 @@ function load(){
 /* ---------- compute + render ---------- */
 function recompute(){
   var sports = state.sports.size ? state.sports : null, books = state.books.size ? state.books : null;
-  SIM = E.simulate(RAW, { startBankroll: state.bankroll, budgetPct: state.budget, sizing: state.sizing, rankBy: state.rankBy, mode: state.mode, minEv: state.minEv, maxEv: state.maxEv, maxOdds: state.maxOdds, sports: sports, books: books, from: ymdDaysAgo(state.range) });
+  SIM = E.simulate(RAW, { startBankroll: state.bankroll, budgetPct: state.budget, futurePct: state.future, sizing: state.sizing, rankBy: state.rankBy, mode: state.mode, minEv: state.minEv, maxEv: state.maxEv, maxOdds: state.maxOdds, sports: sports, books: books, from: ymdDaysAgo(state.range) });
   var inRule = function(b){ var e = E.num(b['EV %']), o = E.num(b['Odds']); return e != null && e >= state.minEv && (state.maxEv == null || e <= state.maxEv) && o != null && o <= state.maxOdds; };
   var fromYmd = ymdDaysAgo(state.range);
-  var graded = RAW.filter(function(b){ var s = String(b['Status']).toLowerCase(); return s !== 'pending' && inRule(b) && (!sports || sports.has(b['Sport'])) && (!books || books.has(b['Book'])) && String(b['Game Date'] || '') >= fromYmd; });
+  // Early prices (2026-12-16) are a second look at markets the game-day ledger already has: only the ones the simulation
+  // placed join the tables below, so 'shown' counts and flat units stay the game-day record.
+  var placedKeys = {}; SIM.days.forEach(function(d){ d.placed.forEach(function(p){ placedKeys[p.key] = 1; }); });
+  var graded = RAW.filter(function(b){ var s = String(b['Status']).toLowerCase(); return s !== 'pending' && (!E.betDate(b) || placedKeys[b['Key']]) && inRule(b) && (!sports || sports.has(b['Sport'])) && (!books || books.has(b['Book'])) && String(b['Game Date'] || '') >= fromYmd; });
   var decided = graded.filter(function(b){ var s = String(b['Status']).toLowerCase(); return s === 'win' || s === 'loss'; }).length;
   els.count.textContent = decided.toLocaleString() + ' graded';   // same window + rule as everything below; wins + losses (voids excluded, same as the W-L columns)
   els.count.title = graded.length.toLocaleString() + ' bets in the window and rule, ' + (graded.length - decided).toLocaleString() + ' voided';
-  if (!SIM.days.length) { els.content.hidden = false; els.content.innerHTML = '<div class="state">No graded bets for this slice yet.</div>'; els.grid.hidden = true; renderHonest(graded); return; }
+  if (!SIM.days.length) { els.content.hidden = false; els.content.innerHTML = '<div class="state">No graded bets for this slice yet.' + (SIM.totals.held.length ? ' ' + SIM.totals.held.length + ' held for later games (' + money(SIM.totals.heldStake) + ').' : '') + '</div>'; els.grid.hidden = true; renderHonest(graded); return; }
   els.content.hidden = true; els.grid.hidden = false;
-  renderChart(); renderStats(graded); renderBreakdown(graded); renderDaily(); state.page = 0; renderBets(graded); renderHonest(graded);
+  renderChart(); renderStats(graded); renderBreakdown(graded); renderDaily(); renderHeld(); state.page = 0; renderBets(graded); renderHonest(graded);
 }
 function evRuleText(){ return state.maxEv != null ? state.minEv + '–' + state.maxEv + '%' : '≥ ' + state.minEv + '%'; }
 function renderChart(){
@@ -563,7 +621,7 @@ function clvSummary(list){   // CLV (2026-12-08): avg EV against the closing mar
 function renderStats(graded){
   var C = clvSummary(graded || []), ccls = C.avg == null ? '' : (C.avg >= 0 ? 'up' : 'down');
   var T = SIM.totals, cls = T.profit >= 0 ? 'up' : 'down';
-  els.statsSub.textContent = T.days + (T.days === 1 ? ' betting day' : ' betting days') + ' · ' + money(SIM.days.reduce(function(a, d){ return a + (d.unspent || 0); }, 0)) + ' of budget left unspent';
+  els.statsSub.textContent = T.days + (T.days === 1 ? ' betting day' : ' betting days') + ' · ' + money(SIM.days.reduce(function(a, d){ return a + (d.unspent || 0); }, 0)) + ' of budget left unspent' + (SIM.totals.held.length ? ' · ' + money(SIM.totals.heldStake) + ' held for later games' : '');
   els.stats.innerHTML =
     '<div class="stat"><div class="k">Profit</div><div class="v ' + cls + '">' + signedMoney(T.profit) + '</div><div class="s">' + pct(T.growth) + ' bankroll · ends ' + money(T.endBankroll) + '</div></div>' +
     '<div class="stat"><div class="k">ROI</div><div class="v ' + cls + '">' + pct(T.roi) + '</div><div class="s">on ' + money(T.staked) + ' staked</div></div>' +
@@ -636,6 +694,7 @@ function renderBreakdown(graded){
     return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ var ia = order.indexOf(a.band), ib = order.indexOf(b.band); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || b.bets - a.bets; });
   };
   var sideRows = catRows(function(b){ return b['Side'] || ''; }, ['Over', 'Under', 'Yes', 'No']);
+  var whenRows = catRows(function(b){ return E.betDate(b) ? 'Before game day' : 'Game day'; }, ['Game day', 'Before game day']);   // 2026-12-16
   // Plus-money x EV (2026-11-11): the +125..+149 band (now +126..+150) is flat at flat units as a whole, but the bets the ranking picks
   // from it keep winning. A ranked system only needs the TOP of a band to carry edge, so split the plus-money bands by
   // EV at flat units — the ledger-wide version of "what the ranking picks" (~300 bets instead of ~90). Shown only when
@@ -650,7 +709,7 @@ function renderBreakdown(graded){
   var gap = '<tr><td colspan="8" style="height:6px;border:none"></td></tr>';
   var sub = function(t){ return '<tr><td colspan="8" style="text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-2);border:none;padding-top:8px">' + t + '</td></tr>'; };
   var head = '<thead><tr><th></th><th>Placed / shown</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Flat units</th><th>CLV</th></tr></thead>';
-  els.breakdown.innerHTML = '<table>' + head + '<tbody>' + sportsRows.map(tr).join('') + gap + bookRows.map(tr).join('') + gap + sub('By EV band') + bandRows.map(tr).join('') + gap + sub('By odds band') + oddsRows.map(tr).join('') + gap + sub('By time first seen (ET)') + timeRows.map(tr).join('') + gap + sub('By side') + sideRows.map(tr).join('') + (plusRows.length ? gap + sub('Plus-money bets by EV') + plusRows.map(tr).join('') : '') + '</tbody></table>';
+  els.breakdown.innerHTML = '<table>' + head + '<tbody>' + sportsRows.map(tr).join('') + gap + bookRows.map(tr).join('') + gap + sub('By EV band') + bandRows.map(tr).join('') + gap + sub('By odds band') + oddsRows.map(tr).join('') + gap + sub('By time first seen (ET)') + timeRows.map(tr).join('') + gap + sub('By side') + sideRows.map(tr).join('') + (whenRows.length > 1 ? gap + sub('By when placed') + whenRows.map(tr).join('') : '') + (plusRows.length ? gap + sub('Plus-money bets by EV') + plusRows.map(tr).join('') : '') + '</tbody></table>';
 }
 var TIME_BANDS = [{ label: 'Before 10 AM', lo: 0, hi: 10 }, { label: '10 AM – 1 PM', lo: 10, hi: 13 }, { label: '1 – 4 PM', lo: 13, hi: 16 }, { label: '4 – 7 PM', lo: 16, hi: 19 }, { label: 'After 7 PM', lo: 19, hi: 24 }];
 function etHour(iso){ if (!iso) return null; var d = new Date(iso); if (isNaN(d.getTime())) return null; var h = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).formatToParts(d).find(function(x){ return x.type === 'hour'; }); return h ? (parseInt(h.value, 10) % 24) : null; }
@@ -659,8 +718,27 @@ function etHour(iso){ if (!iso) return null; var d = new Date(iso); if (isNaN(d.
 var ODDS_BANDS = [{ label: '−300 to −151', lo: -300, hi: -151 }, { label: '−150 to −101', lo: -150, hi: -101 }, { label: '−100 to +125', lo: -100, hi: 125 }, { label: '+126 to +150', lo: 126, hi: 150 }, { label: '+151 to +200', lo: 151, hi: 200 }, { label: '+201 to +250', lo: 201, hi: 250 }];
 var BANDS = [{ label: 'EV 0–1%', lo: 0, hi: 1 }, { label: 'EV 1–3%', lo: 1, hi: 3 }, { label: 'EV 3–5%', lo: 3, hi: 5 }, { label: 'EV 5–8%', lo: 5, hi: 8 }, { label: 'EV 8–12%', lo: 8, hi: 12 }, { label: 'EV 12%+', lo: 12, hi: Infinity }];
 function renderDaily(){
-  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td></tr>'; });
-  els.daily.innerHTML = '<table><thead><tr><th>Date</th><th>Bets</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Bankroll</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+  // Bets placed before game day post here, on their game date, once graded; '(n ahead)' marks them (2026-12-16)
+  var anyHeld = SIM.days.some(function(d){ return d.held > 0; });
+  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + (d.early ? ' <span class="ahead" title="' + d.early + ' of these were placed before game day: see the bet list for the date each was placed">(' + d.early + ' ahead)</span>' : '') + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td>' + (anyHeld ? '<td title="Staked on later games and not graded yet at the end of this day">' + (d.held > 0 ? money(d.held) : '–') + '</td>' : '') + '</tr>'; });
+  els.daily.innerHTML = '<table><thead><tr><th>Date</th><th>Bets</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Bankroll</th>' + (anyHeld ? '<th>Held ahead</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+}
+/* Held for later games (2026-12-16): bets the simulation placed before game day whose games haven't been graded. They
+   are not in the bankroll yet; each posts on its game date, the day after it's graded, marked with the date placed. */
+var heldReq = 0;
+function renderHeld(){
+  var H = (SIM.totals.held || []).slice().sort(function(a, b){ return a.gameDate < b.gameDate ? -1 : a.gameDate > b.gameDate ? 1 : b.stake - a.stake; });
+  els.heldPanel.hidden = !H.length; if (!H.length) { els.held.innerHTML = ''; return; }
+  els.heldSub.textContent = H.length + (H.length === 1 ? ' bet · ' : ' bets · ') + money(SIM.totals.heldStake) + ' staked · ' + state.future + '% future budget';
+  var head = '<table><thead><tr><th>Game</th><th>Placed</th><th>Sport</th><th style="text-align:left">Bet</th><th>Book</th><th>Odds</th><th>EV</th><th>Stake</th></tr></thead><tbody>';
+  var req = ++heldReq, keys = H.map(function(h){ return h.key; });
+  var paint = function(){
+    els.held.innerHTML = head + H.map(function(h){ var b = DETAIL[h.key] || {}; var p = String(h.key).split('|');
+      var bet = b['Player'] ? esc(b['Player']) + ' ' + esc(b['Side']) + ' ' + esc(b['Line']) + ' ' + esc(b['Prop']) : esc(p[3] + ' ' + p[5] + ' ' + p[4]);
+      return '<tr><td>' + esc(fmtDay(h.gameDate)) + '</td><td>' + esc(fmtDay(h.placedOn)) + '</td><td>' + esc(String(p[0]).split('-')[0]) + '</td><td style="text-align:left">' + bet + (b['Matchup'] ? '<div style="color:var(--muted-2);font-size:11px">' + esc(b['Matchup']) + '</div>' : '') + '</td><td>' + esc(p[2]) + '</td><td>' + fmtOdds(b['Odds']) + '</td><td>' + (b['EV %'] != null ? pct(E.num(b['EV %']) || 0) : '–') + '</td><td>' + money(h.stake) + '</td></tr>'; }).join('') + '</tbody></table>';
+  };
+  paint();
+  if (!keys.every(function(k){ return DETAIL[k]; })) fetchDetails(keys).then(function(){ if (req === heldReq) paint(); }).catch(function(){});
 }
 var PAGE_SIZE = 50, betsReq = 0;
 function renderBets(graded){
@@ -680,7 +758,7 @@ function renderBets(graded){
   var paint = function(){
     els.bets.innerHTML = headRow + slice.map(function(sl){ var b = DETAIL[sl['Key']]; if (!b) return '<tr><td colspan="11" style="color:var(--muted-2)">…</td></tr>';
       var s = String(b['Status']).toLowerCase(), p = placed[b['Key']]; var bet = esc(b['Player']) + ' ' + esc(b['Side']) + ' ' + esc(b['Line']) + ' ' + esc(b['Prop']);
-      return '<tr><td>' + esc(fmtDay(b['Game Date'])) + '</td><td>' + esc(b['Sport']) + '</td><td style="text-align:left">' + bet + '<div style="color:var(--muted-2);font-size:11px">' + esc(b['Matchup']) + '</div></td><td>' + esc(b['Book']) + '</td><td>' + fmtOdds(b['Odds']) + '</td><td>' + pct(E.num(b['EV %']) || 0) + '</td>' + clvCell(b) + '<td><span class="tag ' + s + '">' + s + (s === 'void' && b['Void Reason'] ? ' · ' + esc(b['Void Reason']) : '') + '</span></td><td>' + esc(b['Result Stat'] || '–') + '</td><td>' + (p ? money(p.stake) : '–') + '</td><td class="' + (p && p.profit < 0 ? 'down' : 'up') + '">' + (p ? signedMoney(p.profit) : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
+      return '<tr><td>' + esc(fmtDay(b['Game Date'])) + (p && p.placedOn ? '<div class="ahead" title="Placed before game day, from the future budget">placed ' + esc(fmtDay(p.placedOn)) + '</div>' : '') + '</td><td>' + esc(b['Sport']) + '</td><td style="text-align:left">' + bet + '<div style="color:var(--muted-2);font-size:11px">' + esc(b['Matchup']) + '</div></td><td>' + esc(b['Book']) + '</td><td>' + fmtOdds(b['Odds']) + '</td><td>' + pct(E.num(b['EV %']) || 0) + '</td>' + clvCell(b) + '<td><span class="tag ' + s + '">' + s + (s === 'void' && b['Void Reason'] ? ' · ' + esc(b['Void Reason']) : '') + '</span></td><td>' + esc(b['Result Stat'] || '–') + '</td><td>' + (p ? money(p.stake) : '–') + '</td><td class="' + (p && p.profit < 0 ? 'down' : 'up') + '">' + (p ? signedMoney(p.profit) : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
   };
   if (keys.every(function(k){ return DETAIL[k]; })) { paint(); return; }
   els.bets.innerHTML = headRow + '<tr><td colspan="11" style="text-align:center;color:var(--muted)"><div class="spinner" style="margin:6px auto"></div></td></tr></tbody></table>';
@@ -694,7 +772,7 @@ function clvCell(b){   // CLV % when the close was priced at the bet's line; els
   return '<td>–</td>';
 }
 function renderHonest(graded){
-  els.honest.innerHTML = 'Past results are not a promise of future ones; bet responsibly.';
+  els.honest.innerHTML = (state.future > 0 ? 'Bets on later games are placed when first seen, from a separate ' + state.future + '% future budget, and posted on their game date once graded. ' : '') + 'Past results are not a promise of future ones; bet responsibly.';
 }
 
 /* ---------- events ---------- */
@@ -703,6 +781,7 @@ document.getElementById('rankTg').addEventListener('click', function(e){ var b =
 document.getElementById('sizingTg').addEventListener('click', function(e){ var b = e.target.closest('button[data-s]'); if (!b) return; state.sizing = b.getAttribute('data-s'); this.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); }); recompute(); });
 els.bankroll.addEventListener('input', function(){ var v = parseFloat(this.value); if (v > 0) { state.bankroll = v; recompute(); } });
 els.budget.addEventListener('input', function(){ state.budget = +this.value; els.budgetLbl.textContent = this.value + '%'; recompute(); });
+els.future.addEventListener('input', function(){ state.future = +this.value; els.futureLbl.textContent = this.value + '%'; recompute(); });
 var st; els.search.addEventListener('input', function(){ state.search = this.value; clearTimeout(st); st = setTimeout(function(){ recompute(); }, 150); });
 els.placedOnly.addEventListener('change', function(){ state.placedOnly = this.checked; recompute(); });
 els.maxEv.addEventListener('input', function(){ var v = parseFloat(this.value); state.maxEv = isNaN(v) ? null : v; recompute(); });
