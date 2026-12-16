@@ -17,11 +17,9 @@
 <div class="bbtabs" id="bbtabs">
   <div class="bbtabs-bar" role="tablist" aria-label="Betting data">
     <button class="bbtab on" role="tab" aria-selected="true"  data-src="https://jalbonetti.github.io/data-cards/baseball/matchups.html"   title="Matchups">Matchups</button>
-    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/batterClearances.html" title="Batter Clearances">Batter Clearances</button>
-    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/pitcherClearances.html"    title="Pitcher Clearances">Pitcher Clearances</button>
+    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/propClearances.html" title="Player Prop Clearances">Player Prop Clearances</button>
     <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/evBets.html"      title="Prop Odds (+EV)">Prop Odds</button>
-    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/dfsDK.html"     title="DraftKings DFS">DraftKings DFS</button>
-    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/dfsFD.html"     title="FanDuel DFS">FanDuel DFS</button>
+    <button class="bbtab"    role="tab" aria-selected="false" data-src="https://jalbonetti.github.io/data-cards/baseball/dfs.html"     title="DFS">DFS</button>
   </div>
   <div class="bbtabs-stage" id="bbtabsStage"><!-- iframes injected here --></div>
 </div>
