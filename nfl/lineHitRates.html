@@ -432,7 +432,7 @@ function applyFilters(){
     return true;
   });
   rendered=0;els.grid.innerHTML='';els.grid.hidden=VIEW.length===0;els.count.textContent=VIEW.length.toLocaleString();
-  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>No matching props</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
+  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>That filter combo came up short</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
   else{els.content.hidden=true;fillViewport();}
   const active=(filters.matchup.size?1:0)+(filters.team.size?1:0)+(filters.prop.size?1:0)+(filters.kind.size?1:0)+(filters.hitMin!==''?1:0)+(filters.vsAvg!==''?1:0)+(filters.gMin!==''&&filters.gMin!=='0'?1:0);
   els.filterCount.hidden=active===0;els.filterCount.textContent=active;
@@ -528,7 +528,7 @@ const CACHE_NAME='linehit-v1', CACHE_KEY='/'+SPORT;
 async function cacheGet(){if(location.protocol==='file:'||!('caches'in self))return null;try{const c=await caches.open(CACHE_NAME);const r=await c.match(CACHE_KEY);return r?await r.json():null;}catch(e){return null;}}
 async function cacheSet(obj){if(location.protocol==='file:'||!('caches'in self))return;try{const c=await caches.open(CACHE_NAME);await c.put(CACHE_KEY,new Response(JSON.stringify(obj),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
 function ingest(slate,hitRows){GROUPS=buildGroups(slate,hitRows);populateFilters();applySort();}
-function showEmpty(){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=`<div class="state"><h3>Nothing to show yet</h3><p>Check back closer to game time.</p></div>`;}
+function showEmpty(){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=`<div class="state"><h3>The next slate loads in here</h3><p>Cards fill in as books post lines, refreshed every 5 minutes on game days.</p></div>`;}
 async function boot(){
   const cached=await cacheGet();
   const warm=cached&&Array.isArray(cached.slate)&&cached.slate.length;

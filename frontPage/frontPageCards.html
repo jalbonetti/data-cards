@@ -226,8 +226,8 @@ function render(rows){
 
   if(live.length===0){
     rail.innerHTML =
-      '<div class="fpb-empty"><div class="t">No qualifying bets on the board right now.</div>' +
-      '<div class="s">Check back tomorrow for more bets!</div></div>';
+      '<div class="fpb-empty"><div class="t">The next board of +EV bets builds here</div>' +
+      '<div class="s">Qualifying bets post as odds move, refreshed every 5 minutes.</div></div>';
     updateNav();
     return;
   }

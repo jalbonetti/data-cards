@@ -176,7 +176,7 @@ const SLIM = ['Player Key','Player Name','Team','Opponent','Position','Kind','Ga
 
 const SPORT = {
   title:'MLB Fantasy', table:'BaseballFantasyProj', cache:'mlbfantasy-v1', settingsKey:'mlbFantasySettings1', teams:30,
-  startLabel:'First pitch', weather:true, emptyMsg:"Check back once today's lineups and lines are posted.",
+  startLabel:'First pitch', weather:true, emptyMsg:"Cards fill in as lineups and lines post, refreshed every 5 minutes on game days.",
   /* Default scoring: ESPN points-league standard. Batters R 1, TB 1, RBI 1, BB 1, K -1, SB 1.
      Pitchers IP 3, H -1, ER -2, BB -1, K 1, W 5, L -2, SV 5, HD 2. */
   kinds:{
@@ -398,7 +398,7 @@ function render(){
   const vis=new Set(visible());
   VIEW=pool.filter(x=>vis.has(x.p)).sort((a,b)=>{const va=metric(a,SORT),vb=metric(b,SORT);if(va==null&&vb==null)return b.sc.total-a.sc.total;if(va==null)return 1;if(vb==null)return -1;return DIR==='desc'?vb-va:va-vb;});
   els.count.textContent=VIEW.length;
-  if(!VIEW.length){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=pool.length?'<div class="state"><h3>No players match</h3></div>':`<div class="state"><h3>Nothing to show yet</h3><p>${esc(SPORT.emptyMsg)}</p></div>`;return;}
+  if(!VIEW.length){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=pool.length?'<div class="state"><h3>That filter combo came up short</h3></div>':`<div class="state"><h3>The next slate loads in here</h3><p>${esc(SPORT.emptyMsg)}</p></div>`;return;}
   els.content.hidden=true;els.grid.hidden=false;
   els.grid.innerHTML=VIEW.map(cardHTML).join('');
 }
@@ -453,7 +453,7 @@ async function boot(){
     let rows=await fetchAll();
     if(!rows.length){await new Promise(r=>setTimeout(r,500));rows=await fetchAll();}   // landed mid delete+insert
     if(rows.length){ingest(rows);cacheSet({t:Date.now(),rows});}
-    else if(!warm){els.content.innerHTML=`<div class="state"><h3>Nothing to show yet</h3><p>${esc(SPORT.emptyMsg)}</p></div>`;}
+    else if(!warm){els.content.innerHTML=`<div class="state"><h3>The next slate loads in here</h3><p>${esc(SPORT.emptyMsg)}</p></div>`;}
   }catch(e){
     if(!warm)els.content.innerHTML='<div class="state"><h3>Couldn\'t load right now</h3><p>Please refresh in a moment.</p></div>';
   }

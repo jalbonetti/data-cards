@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Bettor Results — Soccer Matchups</title>
 <style>
   /* ============================================================
@@ -271,7 +272,7 @@ function apply(){
     : s === 'total' ? ((b.total || 0) - (a.total || 0))
     : ((a.ms || Infinity) - (b.ms || Infinity)) || a.matchup.localeCompare(b.matchup));
   els.count.textContent = VIEW.length;
-  if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>No matching games</h3><p>Try another team or league.</p>' : '<h3>No games on the board</h3><p>Matchups appear once lines are posted.</p>'; return; }
+  if (!VIEW.length) { els.grid.hidden = true; els.content.hidden = false; els.content.innerHTML = RAW.length ? '<h3>That search came up short</h3><p>Try another team or league.</p>' : '<h3>The next slate posts here</h3><p>Matchups appear once lines are posted.</p>'; return; }
   els.content.hidden = true; els.grid.hidden = false; GKEY.clear(); VIEW.forEach(g => GKEY.set(g.key, g)); els.grid.innerHTML = VIEW.map(card).join('');
 }
 const GKEY = new Map();
