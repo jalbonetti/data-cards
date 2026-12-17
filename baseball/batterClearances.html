@@ -490,7 +490,7 @@ function applyFilters(){
     return true;
   });
   rendered=0;els.grid.innerHTML='';els.grid.hidden=VIEW.length===0;els.count.textContent=VIEW.length.toLocaleString();
-  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>No matching props</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
+  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>That filter combo came up short</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
   else{els.content.hidden=true;fillViewport();}
   const active=(filters.matchup.size?1:0)+(filters.team.size?1:0)+(filters.prop.size?1:0)+(filters.line.size?1:0)+(filters.bats.size?1:0)+['clrMin','boMin','boMax','buMin','buMax','medMin','medMax'].filter(k=>filters[k]!=='').length+(filters.gMin!==''&&filters.gMin!=='0'?1:0);
   els.filterCount.hidden=active===0;els.filterCount.textContent=active;
@@ -630,7 +630,7 @@ async function boot(){
     // (!complete && warm) → leave the good cached view untouched
     if(!GROUPS.length){
       els.grid.hidden=true;els.content.hidden=false;
-      els.content.innerHTML=`<div class="state"><h3>Nothing to show yet</h3><p>Check back closer to game time.</p></div>`;
+      els.content.innerHTML=`<div class="state"><h3>The next slate loads in here</h3><p>Cards fill in as books post lines, refreshed every 5 minutes on game days.</p></div>`;
       return;
     }
     if(complete&&rows.length) cacheSet(cacheKey,{t:Date.now(),rows});   // only cache a verified full read

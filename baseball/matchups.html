@@ -445,7 +445,7 @@ function applyFilters(){
     return true;
   });
   rendered=0;els.grid.innerHTML='';els.grid.hidden=VIEW.length===0;els.count.textContent=VIEW.length.toLocaleString();
-  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>No matching teams</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
+  if(VIEW.length===0){els.content.innerHTML='<div class="state"><h3>That filter combo came up short</h3><p>Loosen a filter to see more.</p></div>';els.content.hidden=false;}
   else{els.content.hidden=true;fillViewport();}
   const active=(filters.team.size?1:0)+(filters.game.size?1:0)+(filters.side.size?1:0);
   els.filterCount.hidden=active===0;els.filterCount.textContent=active;
@@ -593,7 +593,7 @@ async function cacheSet(key,obj){if(location.protocol==='file:'||!('caches'in se
 
 /* ---------- Boot ---------- */
 function ingest(d){CARDS=buildCards(d.games,d.batters,d.starters,d.bullpen);populateFilters();applyFilters();}
-function showEmpty(){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML='<div class="state"><h3>Nothing to show yet</h3><p>Check back closer to game time.</p></div>';}
+function showEmpty(){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML='<div class="state"><h3>The next slate loads in here</h3><p>Cards fill in as books post lines, refreshed every 5 minutes on game days.</p></div>';}
 async function boot(){
   els.loadpill.hidden=false;els.loadpill.textContent='Loading…';
   const cached=await cacheGet('all');
