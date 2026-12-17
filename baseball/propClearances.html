@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bettor Results — MLB Player Prop Clearances</title>
+<!--
+  One "Player Prop Clearances" tab for MLB. Holds the batter and pitcher clearance pages
+  in two frames; the Batters / Pitchers toggle in each page's header calls BR_PROP_POOL.show()
+  here. Only the side you open loads, and switching back keeps that side's data and filters.
+  ?view=pitcher opens on pitchers; otherwise the last side picked (saved in this browser).
+-->
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;}
+  .pool-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;display:none;}
+  .pool-frame.on{display:block;}
+</style>
+</head>
+<body>
+<script>
+(function(){
+  var SRC = { batter:'batterClearances.html', pitcher:'pitcherClearances.html' };
+  var TITLE = { batter:'Batter Prop Clearances', pitcher:'Pitcher Prop Clearances' };
+  var KEY = 'br_mlb_prop_pool';
+  var frames = {}, current = null;
+  function pick(){
+    var q = (new URLSearchParams(location.search).get('view') || '').toLowerCase();
+    if (SRC[q]) return q;
+    try { var v = localStorage.getItem(KEY); if (SRC[v]) return v; } catch(e) {}
+    return 'batter';
+  }
+  function show(view){
+    if (!SRC[view] || view === current) return;
+    current = view;
+    if (!frames[view]) {
+      var f = document.createElement('iframe');
+      f.className = 'pool-frame';
+      f.title = TITLE[view];
+      f.src = SRC[view];
+      document.body.appendChild(f);
+      frames[view] = f;
+    }
+    for (var k in frames) frames[k].classList.toggle('on', k === view);
+    document.title = 'Bettor Results — MLB ' + TITLE[view];
+    try { localStorage.setItem(KEY, view); } catch(e) {}
+  }
+  window.BR_PROP_POOL = { show: show };
+  show(pick());
+})();
+</script>
+</body>
+</html>

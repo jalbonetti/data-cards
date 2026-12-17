@@ -124,6 +124,7 @@
     .bar-top,.bar-row2{display:contents;}                                  /* dissolve the row boxes into one flex line */
     .title{order:1;} .search{order:2;margin-right:0;} .seg{order:3;}
     #filterToggle{order:90;margin-left:auto;}
+    #poolToggle{order:89;margin-left:auto;} .bar:has(#poolToggle) #filterToggle{margin-left:0;}
     .bar-row2{margin-top:6px;}
     .filters{margin-top:8px;padding-top:8px;padding-bottom:8px;}
     .filters-grid{gap:6px 10px;}
@@ -161,7 +162,11 @@
   <div class="wrap">
     <div class="hdr">
     <div class="bar">
-      <div class="bar-top"><div class="title">Pitcher Clearances <span class="count" id="count">—</span></div></div>
+      <div class="bar-top"><div class="title">Pitcher Clearances <span class="count" id="count">—</span></div>
+        <div class="tg" id="poolToggle" role="group" aria-label="Player pool"><span class="tg-lab">Players</span>
+          <button data-view="batter" aria-pressed="false">Batters</button>
+          <button data-view="pitcher" class="t-on" aria-pressed="true">Pitchers</button>
+        </div></div>
       <div class="bar-top" style="margin-top:8px;">
         <input class="field search" id="search" type="search" placeholder="Search player…" autocomplete="off" aria-label="Search player" />
         <button class="icon-btn" id="filterToggle" aria-expanded="false">Filters <span class="badge-dot" id="filterCount" hidden>0</span></button>
@@ -616,6 +621,20 @@ async function boot(){
   catch(err){setProgDone();if(!GROUPS.length){els.content.innerHTML=`<div class="state"><h3>Couldn't load right now</h3><p>Please refresh in a moment.</p></div>`;els.content.hidden=false;}}
 }
 boot();
+/* ---------- Batters / Pitchers toggle ----------
+   Inside propClearances.html (one "Player Prop Clearances" tab) the parent page swaps
+   its two frames, so each side keeps its data and filters. Opened on its own, this
+   page hands over to the combined page instead. */
+(function(){
+  const tg=document.getElementById('poolToggle'); if(!tg) return;
+  const host=(()=>{try{return window.parent!==window&&window.parent.BR_PROP_POOL?window.parent.BR_PROP_POOL:null;}catch(e){return null;}})();
+  tg.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-view]'); if(!b) return;
+    const v=b.getAttribute('data-view'); if(v==='pitcher') return;
+    if(host) host.show(v);
+    else location.href='propClearances.html?view='+v;
+  });
+})();
 </script>
 </body>
 </html>
