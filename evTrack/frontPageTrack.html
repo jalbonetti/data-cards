@@ -11,7 +11,7 @@
      FRONT PAGE — EV TRACK RECORD (compact)
      Reads EVTrackBlend: the default simulation ($1,000 start, 25%
      daily budget, ¼-Kelly stakes, every sport and book) rebuilt
-     nightly by the grader from the EVTrackBets ledger. Last 30 days.
+     nightly by the grader from the EVTrackBets ledger. Last 90 days (default since 2026-12-18; was 30).
      Same scoped theme as the best-bets rail. No libraries.
      ============================================================ */
   .evt-wrap{--brand:#6FD5DC;--brand-dark:#57C6CE;--accent-soft:rgba(111,213,220,.14);--surface:#2d1b45;--surface-2:#33204d;--inset:#1d1230;--card:#1E1830;--ink:#e8e0f0;--muted:#a89bbe;--muted-2:#7a6b8f;--good:#6ee7b7;--good-bg:rgba(52,211,153,.16);--bad:#fca5a5;--bad-bg:rgba(248,113,113,.16);--line:rgba(255,255,255,.10);--line-2:rgba(255,255,255,.06);--radius:14px;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.28);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--page-ink:#2A2333;--page-muted:#6A6377;--page-accent:#0E7C86;
@@ -38,7 +38,7 @@
 <div class="evt-wrap" id="evtWrap">
   <div class="evt-head">
     <div>
-      <div class="evt-title">EV Bets — 30-Day Track Record</div>
+      <div class="evt-title">EV Bets — 90-Day Track Record</div>
     </div>
     <a class="evt-link" id="evtMore" href="#" target="_top" hidden>Full breakdown &rarr;</a>
   </div>
@@ -52,7 +52,7 @@
 var SUPABASE_URL = "https://hcwolbvmffkmjcxsumwn.supabase.co";
 var ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhjd29sYnZtZmZrbWpjeHN1bXduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNDQzMTIsImV4cCI6MjA1NTkyMDMxMn0.tM4RwXZpZM6ZHuFFMhWcKYLT3E4NA6Ig90CHw7QtJf0";
 var TABLE = "EVTrackBlend";
-var DAYS = 30;
+var DAYS = 90;
 var TRACK_PAGE_URL = "https://www.bettorresults.com/profit-tracker";        /* set to the dedicated page's URL once it exists; link stays hidden until then */
 var REFRESH_MS = 10 * 60 * 1000;
 
