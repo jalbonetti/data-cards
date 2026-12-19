@@ -101,7 +101,7 @@
     <div class="seg"><label>Books</label><div class="ms" id="msBooks"></div></div>
     <div class="seg"><label>Bankroll $</label><input class="field n" id="bankroll" type="number" min="1" step="50" value="1000"></div>
     <div class="seg"><label>Daily budget</label><input type="range" id="budget" min="1" max="25" step="1" value="25"><span id="budgetLbl">25%</span></div>
-    <div class="seg" title="Bets on later games (seen before game day), placed from their own pot: at most this % of the bankroll waiting on games at once. Each is posted on its game date once graded. 0 = game day only."><label>Future budget</label><input type="range" id="future" min="0" max="5" step="0.5" value="3"><span id="futureLbl">3%</span></div>
+    <div class="seg" title="Bets on future games (seen before game day), placed from their own pot: at most this % of the bankroll waiting on games at once. Each is posted on its game date once graded. 0 = game day only."><label>Future budget</label><input type="range" id="future" min="0" max="5" step="0.5" value="3"><span id="futureLbl">3%</span></div>
     <div class="seg"><label>Stakes</label><div class="tg" id="sizingTg"><button data-s="kelly" class="on">¼ Kelly</button><button data-s="flat">Flat 1%</button></div></div>
     <div class="seg"><label>Rank by</label><div class="tg" id="rankTg"><button data-k="kelly" class="on">Bet size</button><button data-k="ev">EV %</button></div></div>
     <div class="seg"><label>Min EV %</label><input class="field n" id="minEv" type="number" min="0" max="30" step="0.5" value="3"></div>
@@ -130,7 +130,7 @@
       <div class="tscroll" id="daily"></div>
     </div>
     <div class="panel" style="grid-column:1/-1" id="heldPanel" hidden>
-      <div class="panel-h">Held for later games <span id="heldSub"></span></div>
+      <div class="panel-h">Held for future games <span id="heldSub"></span></div>
       <div class="tscroll" id="held"></div>
     </div>
     <div class="panel" style="grid-column:1/-1">
@@ -586,7 +586,7 @@ function recompute(){
   var decided = graded.filter(function(b){ var s = String(b['Status']).toLowerCase(); return s === 'win' || s === 'loss'; }).length;
   els.count.textContent = decided.toLocaleString() + ' graded';   // same window + rule as everything below; wins + losses (voids excluded, same as the W-L columns)
   els.count.title = graded.length.toLocaleString() + ' bets in the window and rule, ' + (graded.length - decided).toLocaleString() + ' voided';
-  if (!SIM.days.length) { els.content.hidden = false; els.content.innerHTML = '<div class="state">No graded bets for this slice yet.' + (SIM.totals.held.length ? ' ' + SIM.totals.held.length + ' held for later games (' + money(SIM.totals.heldStake) + ').' : '') + '</div>'; els.grid.hidden = true; renderHonest(graded); return; }
+  if (!SIM.days.length) { els.content.hidden = false; els.content.innerHTML = '<div class="state">No graded bets for this slice yet.' + (SIM.totals.held.length ? ' ' + SIM.totals.held.length + ' held for future games (' + money(SIM.totals.heldStake) + ').' : '') + '</div>'; els.grid.hidden = true; renderHonest(graded); return; }
   els.content.hidden = true; els.grid.hidden = false;
   renderChart(); renderStats(graded); renderBreakdown(graded); renderDaily(); renderHeld(); state.page = 0; renderBets(graded); renderHonest(graded);
 }
@@ -621,7 +621,7 @@ function clvSummary(list){   // CLV (2026-12-08): avg EV against the closing mar
 function renderStats(graded){
   var C = clvSummary(graded || []), ccls = C.avg == null ? '' : (C.avg >= 0 ? 'up' : 'down');
   var T = SIM.totals, cls = T.profit >= 0 ? 'up' : 'down';
-  els.statsSub.textContent = T.days + (T.days === 1 ? ' betting day' : ' betting days') + ' · ' + money(SIM.days.reduce(function(a, d){ return a + (d.unspent || 0); }, 0)) + ' of budget left unspent' + (SIM.totals.held.length ? ' · ' + money(SIM.totals.heldStake) + ' held for later games' : '');
+  els.statsSub.textContent = T.days + (T.days === 1 ? ' betting day' : ' betting days') + ' · ' + money(SIM.days.reduce(function(a, d){ return a + (d.unspent || 0); }, 0)) + ' of budget left unspent' + (SIM.totals.held.length ? ' · ' + money(SIM.totals.heldStake) + ' held for future games' : '');
   els.stats.innerHTML =
     '<div class="stat"><div class="k">Profit</div><div class="v ' + cls + '">' + signedMoney(T.profit) + '</div><div class="s">' + pct(T.growth) + ' bankroll · ends ' + money(T.endBankroll) + '</div></div>' +
     '<div class="stat"><div class="k">ROI</div><div class="v ' + cls + '">' + pct(T.roi) + '</div><div class="s">on ' + money(T.staked) + ' staked</div></div>' +
@@ -720,10 +720,10 @@ var BANDS = [{ label: 'EV 0–1%', lo: 0, hi: 1 }, { label: 'EV 1–3%', lo: 1, 
 function renderDaily(){
   // Bets placed before game day post here, on their game date, once graded; '(n future)' marks them (2026-12-16)
   var anyHeld = SIM.days.some(function(d){ return d.held > 0; });
-  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + (d.early ? ' <span class="ahead" title="' + d.early + ' of these were placed before game day: see the bet list for the date each was placed">(' + d.early + ' future)</span>' : '') + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td>' + (anyHeld ? '<td title="Staked on later games and not graded yet at the end of this day">' + (d.held > 0 ? money(d.held) : '–') + '</td>' : '') + '</tr>'; });
-  els.daily.innerHTML = '<table><thead><tr><th>Date</th><th>Bets</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Bankroll</th>' + (anyHeld ? '<th>Held ahead</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + (d.early ? ' <span class="ahead" title="' + d.early + ' of these were placed before game day: see the bet list for the date each was placed">(' + d.early + ' future)</span>' : '') + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td>' + (anyHeld ? '<td title="Staked on future games and not graded yet at the end of this day">' + (d.held > 0 ? money(d.held) : '–') + '</td>' : '') + '</tr>'; });
+  els.daily.innerHTML = '<table><thead><tr><th>Date</th><th>Bets</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Bankroll</th>' + (anyHeld ? '<th>Future held</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
 }
-/* Held for later games (2026-12-16): bets the simulation placed before game day whose games haven't been graded. They
+/* Held for future games (2026-12-16): bets the simulation placed before game day whose games haven't been graded. They
    are not in the bankroll yet; each posts on its game date, the day after it's graded, marked with the date placed. */
 var heldReq = 0;
 function renderHeld(){
@@ -772,7 +772,7 @@ function clvCell(b){   // CLV % when the close was priced at the bet's line; els
   return '<td>–</td>';
 }
 function renderHonest(graded){
-  els.honest.innerHTML = (state.future > 0 ? 'Bets on later games are placed when first seen, from a separate ' + state.future + '% future budget, and posted on their game date once graded. ' : '') + 'Past results are not a promise of future ones; bet responsibly.';
+  els.honest.innerHTML = (state.future > 0 ? 'Bets on future games are placed when first seen, from a separate ' + state.future + '% future budget, and posted on their game date once graded. ' : '') + 'Past results are not a promise of future ones; bet responsibly.';
 }
 
 /* ---------- events ---------- */
