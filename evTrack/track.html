@@ -96,7 +96,7 @@
 <div class="wrap">
   <div class="bar">
     <div class="title">EV Track Record <span class="count" id="count">—</span></div>
-    <div class="seg"><label>Window</label><div class="tg" id="rangeTg"><button data-r="7">7d</button><button data-r="30" class="on">30d</button><button data-r="90">90d</button><button data-r="365">1y</button></div></div>
+    <div class="seg"><label>Window</label><div class="tg" id="rangeTg"><button data-r="7">7d</button><button data-r="30">30d</button><button data-r="90" class="on">90d</button><button data-r="365">1y</button></div></div>
     <div class="seg"><label>Sports</label><div class="ms" id="msSports"></div></div>
     <div class="seg"><label>Books</label><div class="ms" id="msBooks"></div></div>
     <div class="seg"><label>Bankroll $</label><input class="field n" id="bankroll" type="number" min="1" step="50" value="1000"></div>
@@ -465,7 +465,7 @@ var TABLE = "EVTrackBets";
 var E = window.EVTrackEngine;
 var SPORT_ORDER = ['NFL','NCAAF','NBA','NHL','MLB','WNBA','Soccer'];
 
-var state = { range: 30, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, future: 3, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
+var state = { range: 90, sports: new Set(), books: new Set(), bankroll: 1000, budget: 25, future: 3, sizing: 'kelly', rankBy: 'kelly', mode: 'live', minEv: 3, maxEv: null, maxOdds: -100, search: '', placedOnly: true, page: 0 };
 var RAW = [], SIM = null, PENDING = 0, LOADED_RANGE = 0, LOADED_FLOOR = null, LOADED_CAP = null;
 var els = {}; ['count','content','grid','chart','legend','stats','statsSub','breakdown','daily','bets','betsSub','search','placedOnly','prev','next','pageLbl','honest','bankroll','budget','budgetLbl','future','futureLbl','heldPanel','heldSub','held','minEv','maxEv','maxOdds'].forEach(function(id){ els[id] = document.getElementById(id); });
 
@@ -718,9 +718,9 @@ function etHour(iso){ if (!iso) return null; var d = new Date(iso); if (isNaN(d.
 var ODDS_BANDS = [{ label: '−300 to −151', lo: -300, hi: -151 }, { label: '−150 to −101', lo: -150, hi: -101 }, { label: '−100 to +125', lo: -100, hi: 125 }, { label: '+126 to +150', lo: 126, hi: 150 }, { label: '+151 to +200', lo: 151, hi: 200 }, { label: '+201 to +250', lo: 201, hi: 250 }];
 var BANDS = [{ label: 'EV 0–1%', lo: 0, hi: 1 }, { label: 'EV 1–3%', lo: 1, hi: 3 }, { label: 'EV 3–5%', lo: 3, hi: 5 }, { label: 'EV 5–8%', lo: 5, hi: 8 }, { label: 'EV 8–12%', lo: 8, hi: 12 }, { label: 'EV 12%+', lo: 12, hi: Infinity }];
 function renderDaily(){
-  // Bets placed before game day post here, on their game date, once graded; '(n ahead)' marks them (2026-12-16)
+  // Bets placed before game day post here, on their game date, once graded; '(n future)' marks them (2026-12-16)
   var anyHeld = SIM.days.some(function(d){ return d.held > 0; });
-  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + (d.early ? ' <span class="ahead" title="' + d.early + ' of these were placed before game day: see the bet list for the date each was placed">(' + d.early + ' ahead)</span>' : '') + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td>' + (anyHeld ? '<td title="Staked on later games and not graded yet at the end of this day">' + (d.held > 0 ? money(d.held) : '–') + '</td>' : '') + '</tr>'; });
+  var rows = SIM.days.slice().reverse().map(function(d){ var cls = d.profit >= 0 ? 'up' : 'down'; return '<tr><td>' + esc(d.date) + '</td><td>' + d.bets + (d.early ? ' <span class="ahead" title="' + d.early + ' of these were placed before game day: see the bet list for the date each was placed">(' + d.early + ' future)</span>' : '') + '</td><td>' + d.wins + '–' + d.losses + (d.pushes ? '–' + d.pushes : '') + '</td><td>' + money(d.staked) + '</td><td class="' + cls + '">' + signedMoney(d.profit) + '</td><td class="' + cls + '">' + pct(d.roi) + '</td><td>' + money(d.bankrollEnd) + '</td>' + (anyHeld ? '<td title="Staked on later games and not graded yet at the end of this day">' + (d.held > 0 ? money(d.held) : '–') + '</td>' : '') + '</tr>'; });
   els.daily.innerHTML = '<table><thead><tr><th>Date</th><th>Bets</th><th>Record</th><th>Staked</th><th>Profit</th><th>ROI</th><th>Bankroll</th>' + (anyHeld ? '<th>Held ahead</th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
 }
 /* Held for later games (2026-12-16): bets the simulation placed before game day whose games haven't been graded. They
