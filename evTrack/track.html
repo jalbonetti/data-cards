@@ -735,7 +735,8 @@ var heldReq = 0;
 function renderHeld(){
   var H = (SIM.totals.held || []).slice().sort(function(a, b){ return a.gameDate < b.gameDate ? -1 : a.gameDate > b.gameDate ? 1 : b.stake - a.stake; });
   els.heldPanel.hidden = !H.length; if (!H.length) { els.held.innerHTML = ''; return; }
-  els.heldSub.textContent = H.length + (H.length === 1 ? ' bet · ' : ' bets · ') + money(SIM.totals.heldStake) + ' staked · ' + state.future + '% future budget';
+  els.heldSub.textContent = H.length + (H.length === 1 ? ' bet · ' : ' bets · ') + money(SIM.totals.heldStake) + ' staked · cap ' + state.future + '% of bankroll';
+  els.heldSub.title = 'The future budget is a cap, not a target: bets waiting on future games may never total more than ' + state.future + '% of the bankroll on the morning each was placed.';
   var head = '<table><thead><tr><th>Game</th><th>Placed</th><th>Sport</th><th style="text-align:left">Bet</th><th>Book</th><th>Odds</th><th>EV</th><th>Stake</th></tr></thead><tbody>';
   var req = ++heldReq, keys = H.map(function(h){ return h.key; });
   var paint = function(){
