@@ -209,7 +209,7 @@ const SPORTS = {
 };
 /* Stack settings per sport: [key, label, options, cash default, gpp default]. 0 = off. */
 const STACKS = {
-  football: [['qbStack', 'QB + pass catchers', [0,1,2,3], 0, 2], ['bringBack', 'Bring-back', [0,1,2], 0, 1], ['noDstVsOff', 'No offense vs own DST', 'chk', 1, 1]],
+  football: [['qbStack', 'QB + WR/TE', [0,1,2,3], 0, 2], ['bringBack', 'Bring-back', [0,1,2], 0, 1], ['noDstVsOff', 'No offense vs own DST', 'chk', 1, 1]],
   nhl: [['teamStack', 'Main team stack', [0,2,3,4], 0, 3], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noSkVsG', 'No skaters vs own goalie', 'chk', 1, 1]],
   nba: [['gameStack', 'Game stack', [0,2,3,4], 0, 0]],
   mlb: [['teamStack', 'Main team stack', [0,3,4,5], 0, 4], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noHitVsP', 'No hitters vs own pitcher', 'chk', 1, 1]],
@@ -396,7 +396,8 @@ function prune(players) {
     return true;
   });
 }
-const PASS_CATCH = ['WR', 'TE', 'RB'];
+const PASS_CATCH = ['WR', 'TE'];              // QB stack: the QB's own WRs / TEs only (2026-12-20: RBs no longer count)
+const BRING_BACK = ['WR', 'TE', 'RB'];        // bring-back: any opposing skill player
 function buildLP(players, R, opts) {
   const lines = [], obj = [], bins = [], Y = new Map(), cons = [];
   players.forEach((p, i) => { const vs = p.slots.map((s) => `x${i}_${s}`); Y.set(p, vs); vs.forEach((v) => { bins.push(v); obj.push(`${p.score.toFixed(4)} ${v}`); }); });
@@ -430,7 +431,7 @@ function buildLP(players, R, opts) {
     for (const q of qbs) {
       const yq = Y.get(q);
       if (+st.qbStack > 0) { const mates = players.filter((p) => p !== q && p.team === q.team && p.pos.some((x) => PASS_CATCH.includes(x))); cons.push([...(mates.length ? sum(mates) : []), ...yq.map((v) => `-${+st.qbStack} ${v}`)].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); }
-      if (+st.bringBack > 0) { const opp = players.filter((p) => p.team === q.opp && p.pos.some((x) => PASS_CATCH.includes(x))); cons.push([...(opp.length ? sum(opp) : []), ...yq.map((v) => `-${+st.bringBack} ${v}`)].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); }
+      if (+st.bringBack > 0) { const opp = players.filter((p) => p.team === q.opp && p.pos.some((x) => BRING_BACK.includes(x))); cons.push([...(opp.length ? sum(opp) : []), ...yq.map((v) => `-${+st.bringBack} ${v}`)].join(' + ').replace(/\+ -/g, '- ') + ' >= 0'); }
     }
     if (st.noDstVsOff) for (const d of players.filter((p) => p.pos.includes('DST'))) {
       const off = players.filter((p) => p.team === d.opp && !p.pos.includes('DST')); if (!off.length) continue;
