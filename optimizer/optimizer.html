@@ -234,9 +234,11 @@ function defaults(mode) {
 }
 let S = load();
 if (!(S.n >= 1)) { S.n = (S[S.mode] && S[S.mode].n) || 1; }
+// 2026-12-20: stack defaults (GPP on, Cash off) re-applied once over settings saved by older versions
+if (S.stackDefaults !== 2) { S.cash.stacks = defaults('cash').stacks; S.gpp.stacks = defaults('gpp').stacks; S.stackDefaults = 2; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (s && s.v === 1) return s; } catch (e) {}
-  return { v: 1, site: qs.get('site') === 'FD' ? 'FD' : 'DK', mode: 'cash', n: 1, cash: defaults('cash'), gpp: defaults('gpp'), locks: {}, excl: {} };
+  return { v: 1, site: qs.get('site') === 'FD' ? 'FD' : 'DK', mode: 'cash', n: 1, stackDefaults: 2, cash: defaults('cash'), gpp: defaults('gpp'), locks: {}, excl: {} };
 }
 function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
 const M = () => S[S.mode];
