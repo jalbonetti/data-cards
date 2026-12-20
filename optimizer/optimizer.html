@@ -276,9 +276,14 @@ async function fetchOne(t, site, kind) {
     }
     return out;
   };
+  // Optional columns, newest first: a table that lacks one answers 400, so retry without it.
   let rows, approx = false;
-  try { rows = await get([...base, p + ' Floor', p + ' Ceiling']); }
-  catch (e) { if (e.status !== 400) throw e; rows = await get(base); approx = true; }
+  try { rows = await get([...base, p + ' Floor', p + ' Ceiling', p + ' Slate Price']); }
+  catch (e0) {
+    if (e0.status !== 400) throw e0;
+    try { rows = await get([...base, p + ' Floor', p + ' Ceiling']); }
+    catch (e) { if (e.status !== 400) throw e; rows = await get(base); approx = true; }
+  }
   const seen = new Set(), players = [];
   for (const r of rows) {
     const rawName = r[C.name], team = r[C.team]; if (!rawName) continue;
@@ -302,7 +307,7 @@ async function fetchOne(t, site, kind) {
       vsP: kind === 'Batter' ? baseName(r['Starter']) : '', game,
       matchup: r['Matchup'] || '', total: num(r['Matchup Total']), lu: r[C.lu] || '',
       inj: r['Injury'] || (/\(DTD\)/i.test(rawName) ? 'DTD' : ''),
-      own: num(r[p + ' Rostership']), slates: parseSlateRost(r[p + ' Slate Rost']), gameTime: r['Game Time'] || '' });
+      own: num(r[p + ' Rostership']), slates: parseSlateRost(r[p + ' Slate Rost']), slatePrices: parseSlateRost(r[p + ' Slate Price']), gameTime: r['Game Time'] || '' });
   }
   return { rows: players, approx };
 }
@@ -318,7 +323,8 @@ function buildPool() {
   const d = DATA[S.site]; if (!d) { POOL = []; return; }
   const R = ROSTERS[SPORT][S.site];
   POOL = d.rows.filter((p) => !SLATE || p.slates[SLATE] !== undefined)
-    .map((p) => ({ ...p, slOwn: SLATE && p.slates[SLATE] != null ? p.slates[SLATE] : p.own, slots: eligibleSlots(p, R) }))
+    // DK prices a player differently on different slates (Main vs Night): build with the chosen slate's salary.
+    .map((p) => ({ ...p, sal: SLATE && p.slatePrices && p.slatePrices[SLATE] > 0 ? p.slatePrices[SLATE] : p.sal, slOwn: SLATE && p.slates[SLATE] != null ? p.slates[SLATE] : p.own, slots: eligibleSlots(p, R) }))
     .filter((p) => p.slots.length);
 }
 const lockKey = () => S.site + '|' + SLATE;
