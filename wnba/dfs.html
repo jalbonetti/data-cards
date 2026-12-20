@@ -277,7 +277,7 @@ function fieldMap(){
     player:'Player Name', team:'Team', opponent:'Opponent', pos:`${BOOK} Position`, price:`${BOOK} Price`,
     period:'Time Period', split:'Split',
     projMed:`${BOOK} Median`, projAvg:`${BOOK} Average`, projHigh:`${BOOK} High`, projLow:`${BOOK} Low`, projMode:`${BOOK} Mode`,
-    ratioMed:'Player Median Ratio', ratioHigh:'Player High Ratio', rostership:`${BOOK} Rostership`, slateRost:`${BOOK} Slate Rost`,
+    ratioMed:'Player Median Ratio', ratioHigh:'Player High Ratio', rostership:`${BOOK} Rostership`, slateRost:`${BOOK} Slate Rost`, slatePrice:`${BOOK} Slate Price`,
     projection:`${BOOK} Projection`, gp:'Player Games Played', minutes:'Minutes',
     matchup:'Matchup', spread:'Matchup Spread', total:'Matchup Total', moneyline:'Matchup Moneyline',
     pace:'Opp Pace', lineup:'Lineup Status',injury:'Injury',
@@ -463,11 +463,15 @@ function buildGroups(rows){
     const player=row[F.player]; if(!player) continue;
     let g=map.get(player);
     if(!g){
-      g={key:player, player, team:abbrTeam(row[F.team]), opp:abbrTeam(row[F.opponent]), pos:row[F.pos], price:num(row[F.price]),
+      g={key:player, player, team:abbrTeam(row[F.team]), opp:abbrTeam(row[F.opponent]), pos:row[F.pos], basePrice:num(row[F.price]),
         rostership:row[F.rostership], projection:row[F.projection], gp:row[F.gp], minutes:row[F.minutes], lineup:row[F.lineup],injury:splitInj(row[F.player],row[F.injury]).inj,
         matchup:row[F.matchup], _matchupAb:abbrMatchup(row[F.matchup]||''), spread:row[F.spread], total:row[F.total], moneyline:row[F.moneyline], pace:row[F.pace],
         variants:{}, _q:String(player).toLowerCase(), gameTime:row[F.gameTime], _matchupAb:abbrMatchup(row[F.matchup]||`${row[F.team]} @ ${row[F.opponent]}`)};
       g.slateMap=parseSlateRost(row[F.slateRost]); g._slates=new Set(Object.keys(g.slateMap));
+      // DK prices the same player differently on different slates (Main vs Night). The row's own price is the
+      // biggest slate's; with a slate picked, that slate's salary from 'Slate Price' wins.
+      g.slatePrices={}; const sp0=parseSlateRost(row[F.slatePrice]); for(const k in sp0){const v=num(sp0[k]); if(v!=null&&v>0) g.slatePrices[k]=v;}
+      Object.defineProperty(g,'price',{enumerable:true,get(){return (currentSlate&&this.slatePrices[currentSlate]!=null)?this.slatePrices[currentSlate]:this.basePrice;}});
       map.set(player,g);
     }
     const period=row[F.period], sp=row[F.split];
