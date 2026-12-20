@@ -168,7 +168,7 @@ const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const HIGHS_VER = '1.16.0';
 const HIGHS_BASE = `https://cdn.jsdelivr.net/npm/highs@${HIGHS_VER}/build/`;
 const PAGE_SIZE = 1000;
-const CAP_LINEUPS = { cash: 3, gpp: 20 };
+const CAP_LINEUPS = { cash: 20, gpp: 20 };
 const SOLVE_OPTS = { output_flag: false, mip_rel_gap: 0.003, time_limit: 4 };
 const APPROX_RANGE = { floor: 0.7, ceil: 1.35 };   // only when the table predates the Floor / Ceiling columns
 
@@ -229,9 +229,10 @@ function defaults(mode) {
     : { n: 1, floorW: 40, minUnique: 2, minSal: '', maxTeam: '', skipInj: true, confOnly: SPORT === 'nhl', stacks: st };
 }
 let S = load();
+if (!(S.n >= 1)) { S.n = (S[S.mode] && S[S.mode].n) || 1; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (s && s.v === 1) return s; } catch (e) {}
-  return { v: 1, site: qs.get('site') === 'FD' ? 'FD' : 'DK', mode: 'cash', cash: defaults('cash'), gpp: defaults('gpp'), locks: {}, excl: {} };
+  return { v: 1, site: qs.get('site') === 'FD' ? 'FD' : 'DK', mode: 'cash', n: 1, cash: defaults('cash'), gpp: defaults('gpp'), locks: {}, excl: {} };
 }
 function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
 const M = () => S[S.mode];
@@ -328,7 +329,7 @@ function renderControls() {
   [...els.modeToggle.children].forEach((b) => b.classList.toggle('t-on', b.dataset.v === S.mode));
   els.wrap.classList.toggle('m-cash', S.mode === 'cash'); els.wrap.classList.toggle('m-gpp', S.mode === 'gpp');
   const m = M(); const cap = CAP_LINEUPS[S.mode];
-  els.nLineups.max = cap; els.nLineups.value = Math.min(cap, m.n || 1);
+  els.nLineups.max = cap; els.nLineups.value = Math.min(cap, S.n || 1);
   const setR = (el, lab, v, fmt) => { if (!el) return; el.value = v; lab.textContent = fmt(v); };
   if (S.mode === 'cash') setR(els.floorW, els.floorWV, m.floorW, (v) => v + '%');
   else { setR(els.ceilW, els.ceilWV, m.ceilW, (v) => v + '%'); setR(els.ownK, els.ownKV, m.ownK, (v) => (v / 10).toFixed(1)); setR(els.rand, els.randV, m.rand, (v) => v + '%'); }
@@ -398,6 +399,16 @@ function prune(players) {
 }
 const PASS_CATCH = ['WR', 'TE'];              // QB stack: the QB's own WRs / TEs only (2026-12-20: RBs no longer count)
 const BRING_BACK = ['WR', 'TE', 'RB'];        // bring-back: any opposing skill player
+/** Belt and braces: re-check the football stack rules on the solver's answer (a time-limited solve is never trusted blind). */
+function stacksHold(picks, st) {
+  if (SP.stacks !== 'football' || !st) return true;
+  const ps = picks.map((x) => x.p);
+  for (const q of ps.filter((p) => p.pos.includes('QB'))) {
+    if (+st.qbStack > 0 && ps.filter((p) => p !== q && p.team === q.team && p.pos.some((x) => PASS_CATCH.includes(x))).length < +st.qbStack) return false;
+    if (+st.bringBack > 0 && ps.filter((p) => p.team === q.opp && p.pos.some((x) => BRING_BACK.includes(x))).length < +st.bringBack) return false;
+  }
+  return true;
+}
 function buildLP(players, R, opts) {
   const lines = [], obj = [], bins = [], Y = new Map(), cons = [];
   players.forEach((p, i) => { const vs = p.slots.map((s) => `x${i}_${s}`); Y.set(p, vs); vs.forEach((v) => { bins.push(v); obj.push(`${p.score.toFixed(4)} ${v}`); }); });
@@ -495,7 +506,7 @@ function solve(lp) { return new Promise((res) => { const id = ++reqId; pending.s
 async function run() {
   if (running || Date.now() < cooldownUntil || !POOL.length) return;
   const R = ROSTERS[SPORT][S.site], m = M(), mode = S.mode, N = R.slots.length;
-  const want = Math.max(1, Math.min(CAP_LINEUPS[mode], parseInt(els.nLineups.value, 10) || 1)); m.n = want; save();
+  S.n = Math.max(1, Math.min(CAP_LINEUPS[mode], parseInt(els.nLineups.value, 10) || 1)); const want = S.n; save();
   const opts = { stacks: m.stacks, minUnique: Math.max(1, Math.min(N - 1, +m.minUnique || 1)), minSal: num(m.minSal), maxTeam: num(m.maxTeam), ownCap: mode === 'gpp' ? num(m.ownCap) : null, prev: [] };
   let base = POOL.filter((p) => !isExcl(p) && (isLocked(p) || (
     !(m.skipInj && /^(Q|GTD|D|DTD|DOUBTFUL|QUESTIONABLE)$/i.test(String(p.inj).trim())) &&
@@ -523,6 +534,7 @@ async function run() {
       n--; continue;
     }
     const picks = r.on.map((k) => { const [i, sl] = k.slice(1).split('_').map(Number); return { slot: sl, p: players[i] }; }).sort((a, b) => a.slot - b.slot);
+    if (picks.length !== N || !stacksHold(picks, opts.stacks)) { if (++fails >= 2 || n === 0) { setMsg(n === 0 ? 'No lineup fits these rules. Loosen locks, stacks or exposure.' : `Stopped at ${LINEUPS.length}: no more lineups fit these rules.`, n === 0 ? 'err' : 'warn'); break; } n--; continue; }
     const L = { picks, sal: 0, proj: 0, floor: 0, ceil: 0, own: 0 };
     for (const { p } of picks) { L.sal += p.sal; L.proj += p.proj; L.floor += p.floor; L.ceil += p.ceil; L.own += +(p.slOwn || 0); used.set(p.key, (used.get(p.key) || 0) + 1); }
     LINEUPS.push(L); opts.prev.push(new Set(picks.map((x) => x.p.key)));
@@ -571,7 +583,7 @@ els.modeToggle.addEventListener('click', (e) => { const b = e.target.closest('bu
 els.slateSel.addEventListener('change', () => { SLATE = els.slateSel.value; buildPool(); renderPool(); });
 els.settingsBtn.addEventListener('click', () => els.settings.classList.toggle('open'));
 els.runBtn.addEventListener('click', run);
-els.nLineups.addEventListener('change', () => { M().n = Math.max(1, Math.min(CAP_LINEUPS[S.mode], parseInt(els.nLineups.value, 10) || 1)); els.nLineups.value = M().n; save(); });
+els.nLineups.addEventListener('change', () => { S.n = Math.max(1, Math.min(CAP_LINEUPS[S.mode], parseInt(els.nLineups.value, 10) || 1)); els.nLineups.value = S.n; save(); });
 const bindRange = (el, key, lab, fmt) => el.addEventListener('input', () => { M()[key] = +el.value; lab.textContent = fmt(+el.value); save(); });
 bindRange(els.floorW, 'floorW', els.floorWV, (v) => v + '%'); bindRange(els.ceilW, 'ceilW', els.ceilWV, (v) => v + '%');
 bindRange(els.ownK, 'ownK', els.ownKV, (v) => (v / 10).toFixed(1)); bindRange(els.rand, 'rand', els.randV, (v) => v + '%');
@@ -591,7 +603,22 @@ els.poolTable.addEventListener('click', (e) => {
   else { const on = !isExcl(p); setFlag('excl', p, on); if (on) setFlag('locks', p, false); }
   renderPool();
 });
-els.lgrid.addEventListener('click', async (e) => { const b = e.target.closest('button[data-copy]'); if (!b) return; try { await navigator.clipboard.writeText(lineupText(LINEUPS[+b.dataset.copy])); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); } catch (err) {} });
+function copyFallback(text) {
+  const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+  document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta); return ok;
+}
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) { try { await navigator.clipboard.writeText(text); return true; } catch (e) {} }
+  return copyFallback(text);
+}
+els.lgrid.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-copy]'); if (!b) return;
+  const ok = await copyText(lineupText(LINEUPS[+b.dataset.copy]));
+  b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+});
 els.csvBtn.addEventListener('click', downloadCSV);
 els.expBtn.addEventListener('click', () => els.expBox.classList.toggle('hidden'));
 
