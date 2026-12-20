@@ -208,8 +208,12 @@ const SPORTS = {
   ncaaf: { name: 'NCAAF', table: 'CFBallPlayer', conf: null, stacks: 'football' },
 };
 /* Stack settings per sport: [key, label, options, cash default, gpp default]. 0 = off. */
+const TIPS = {
+  qbStack: "Each lineup's QB is paired with at least this many WRs/TEs from his own team.",
+  bringBack: "Each lineup's QB is also paired with at least this many WRs, TEs or RBs from the team he is playing against.",
+};
 const STACKS = {
-  football: [['qbStack', 'QB + WR/TE', [0,1,2,3], 0, 2], ['bringBack', 'Bring-back', [0,1,2], 0, 1], ['noDstVsOff', 'No offense vs own DST', 'chk', 1, 1]],
+  football: [['qbStack', 'QB + WR/TE', [0,1,2,3], 0, 2], ['bringBack', 'Opposing WR/TE/RB', [0,1,2], 0, 1], ['noDstVsOff', 'No offense vs own DST', 'chk', 1, 1]],
   nhl: [['teamStack', 'Main team stack', [0,2,3,4], 0, 3], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noSkVsG', 'No skaters vs own goalie', 'chk', 1, 1]],
   nba: [['gameStack', 'Game stack', [0,2,3,4], 0, 0]],
   mlb: [['teamStack', 'Main team stack', [0,3,4,5], 0, 4], ['team2Stack', 'Second stack', [0,2,3], 0, 2], ['noHitVsP', 'No hitters vs own pitcher', 'chk', 1, 1]],
@@ -339,7 +343,7 @@ function renderControls() {
   document.querySelector('.sp-conf').classList.toggle('hidden', !SP.conf); els.confLabel.textContent = SP.conf || '';
   els.stackGrid.innerHTML = STACKS[SP.stacks].map(([k, lab, opts]) => opts === 'chk'
     ? `<div class="fg"><label>&nbsp;</label><span class="chk"><input type="checkbox" data-stack="${k}" ${m.stacks[k] ? 'checked' : ''}> ${lab}</span></div>`
-    : `<div class="fg"><label>${lab}</label><select data-stack="${k}">${opts.map((o) => `<option value="${o}" ${+m.stacks[k] === o ? 'selected' : ''}>${o === 0 ? 'Off' : o + (k === 'bringBack' ? '' : '+')}</option>`).join('')}</select></div>`).join('');
+    : `<div class="fg"${TIPS[k] ? ` title="${TIPS[k]}"` : ''}><label>${lab}</label><select data-stack="${k}">${opts.map((o) => `<option value="${o}" ${+m.stacks[k] === o ? 'selected' : ''}>${o === 0 ? 'Off' : o + '+'}</option>`).join('')}</select></div>`).join('');
 }
 function renderSlates() {
   const d = DATA[S.site]; const list = d ? slatesFor(d.rows) : [];
