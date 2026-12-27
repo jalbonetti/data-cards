@@ -529,10 +529,11 @@ async function cacheGet(){if(location.protocol==='file:'||!('caches'in self))ret
 async function cacheSet(obj){if(location.protocol==='file:'||!('caches'in self))return;try{const c=await caches.open(CACHE_NAME);await c.put(CACHE_KEY,new Response(JSON.stringify(obj),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
 // Started games leave the board, like every other table. Once the whole slate has started, the last game(s) to start
 // stay up until the next slate posts, so the card is never blank late at night. A void row (no real main line) and a
-// line priced like an alternate (-800 or shorter on either side) are never shown.
+// line whose Over is priced like an alternate rung (-800 or shorter) are never shown. A long-shot Over (goals 0.5 at
+// +800, Under -1600) is a real main line and stays.
 const EXTREME = -800;
 function liveSlate(rows){
-  const ok=rows.filter(r=>r.Status!=='void'&&!((num(r['Close Over'])??0)<=EXTREME||(num(r['Close Under'])??0)<=EXTREME));
+  const ok=rows.filter(r=>r.Status!=='void'&&!((num(r['Close Over'])??0)<=EXTREME));
   const now=Date.now(),t=r=>Date.parse(r.Commence)||0;
   const up=ok.filter(r=>t(r)>now);
   if(up.length) return up;
