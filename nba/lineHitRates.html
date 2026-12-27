@@ -286,10 +286,10 @@ async function getAll(path){
   }
   return out;
 }
-const LINE_COLS = ['Player','Kind','Prop','Game Date','Game Time','Matchup','Close Line','Close Over','Close Under'].map(c=>`"${c}"`).join(',');
+const LINE_COLS = ['Player','Kind','Prop','Game Date','Game Time','Commence','Matchup','Close Line','Close Over','Close Under','Status'].map(c=>`"${c}"`).join(',');
 const base = `${T_LINES}?select=${q(LINE_COLS)}&${q('"Sport"')}=eq.${SPORT}&${q('"Book"')}=eq.Consensus`;
-// Today's slate = the Consensus lines of today's games (and, for football, the rest of the week). Started games stay
-// on the board until the next slate posts; with no games today the most recent slate is shown.
+// Today's slate = the Consensus lines of today's games (and, for football, the rest of the week); with no games today
+// the most recent slate. liveSlate() then drops games that have started, like the other tables.
 async function fetchSlate(){
   const today=etToday();
   const upTo=new Date(Date.parse(today+'T12:00:00Z')+(SLATE_DAYS-1)*86400000).toISOString().slice(0,10);
@@ -527,7 +527,19 @@ els.sortDir.addEventListener('click',()=>{sortDir=sortDir==='asc'?'desc':'asc';e
 const CACHE_NAME='linehit-v1', CACHE_KEY='/'+SPORT;
 async function cacheGet(){if(location.protocol==='file:'||!('caches'in self))return null;try{const c=await caches.open(CACHE_NAME);const r=await c.match(CACHE_KEY);return r?await r.json():null;}catch(e){return null;}}
 async function cacheSet(obj){if(location.protocol==='file:'||!('caches'in self))return;try{const c=await caches.open(CACHE_NAME);await c.put(CACHE_KEY,new Response(JSON.stringify(obj),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
-function ingest(slate,hitRows){GROUPS=buildGroups(slate,hitRows);populateFilters();applySort();}
+// Started games leave the board, like every other table. Once the whole slate has started, the last game(s) to start
+// stay up until the next slate posts, so the card is never blank late at night. A void row (no real main line) and a
+// line priced like an alternate (-800 or shorter on either side) are never shown.
+const EXTREME = -800;
+function liveSlate(rows){
+  const ok=rows.filter(r=>r.Status!=='void'&&!((num(r['Close Over'])??0)<=EXTREME||(num(r['Close Under'])??0)<=EXTREME));
+  const now=Date.now(),t=r=>Date.parse(r.Commence)||0;
+  const up=ok.filter(r=>t(r)>now);
+  if(up.length) return up;
+  const last=Math.max(0,...ok.map(t));
+  return ok.filter(r=>t(r)===last);
+}
+function ingest(slate,hitRows){slate=liveSlate(slate);GROUPS=buildGroups(slate,hitRows);populateFilters();applySort();}
 function showEmpty(){els.grid.hidden=true;els.content.hidden=false;els.content.innerHTML=`<div class="state"><h3>The next slate loads in here</h3><p>Cards fill in as books post lines, refreshed every 5 minutes on game days.</p></div>`;}
 async function boot(){
   const cached=await cacheGet();
@@ -536,7 +548,7 @@ async function boot(){
   try{
     const slate=await fetchSlate();
     if(!slate.length){if(!warm)showEmpty();return;}
-    const names=[...new Set(slate.map(r=>normName(r.Player)).filter(Boolean))];
+    const names=[...new Set(liveSlate(slate).map(r=>normName(r.Player)).filter(Boolean))];
     const hitRows=await fetchHitRates(names);
     ingest(slate,hitRows);
     cacheSet({t:Date.now(),slate,hits:hitRows});
